@@ -131,10 +131,12 @@ float d = length(p - sunPos); // p と sunPos の距離
 ここで `if` を使ってもいいのですが，シェーダーでは `smoothstep` という関数を使うのが定番です．
 
 ```glsl
-float sun = smoothstep(0.08, 0.07, d);
+float sun = smoothstep(0.08, 0.077, d);
 ```
 
-`smoothstep(端1, 端2, x)` は，`x` が端1 から端2 に向かって進むにつれて 0 → 1 に **なめらかに** 変化する関数です（次の章でグラフにします）．ここでは「距離 0.08 以上なら 0，0.07 以下なら 1，その間はなめらかにつなぐ」という意味になり，**ふちがギザギザしない円** になります．
+`smoothstep(端1, 端2, x)` は，`x` が端1 から端2 に向かって進むにつれて 0 → 1 に **なめらかに** 変化する関数です（次の章でグラフにします）．ここでは「距離 0.08 以上なら 0，0.077 以下なら 1，その間はなめらかにつなぐ」という意味になり，**ふちがギザギザしない円** になります．
+
+2つの数の差（0.003）が，**ふちをぼかす幅** です．uv の 1 は画面の高さなので，高さ 800 ピクセルの画面なら 0.003 は約 2.4 ピクセルです．この差を広げるほどふちはぼやけ，0 にするとギザギザになります．
 
 ここまでをまとめて，太陽を追加しましょう．
 
@@ -152,7 +154,7 @@ float sun = smoothstep(0.08, 0.07, d);
 +  vec2 p = vec2(uv.x * aspect, uv.y);
 +  vec2 sunPos = vec2(0.5 * aspect, 0.7);
 +  float d = length(p - sunPos);
-+  float sun = smoothstep(0.08, 0.07, d);
++  float sun = smoothstep(0.08, 0.077, d);
 +  col = mix(col, vec3(1.0, 0.95, 0.7), sun);
 +
    gl_FragColor = vec4(col, 1.0);
@@ -213,7 +215,7 @@ void main() {
   vec2 p = vec2(uv.x * aspect, uv.y);
   vec2 sunPos = vec2(0.5 * aspect, 0.7);
   float d = length(p - sunPos);
-  float sun = smoothstep(0.08, 0.07, d);
+  float sun = smoothstep(0.08, 0.077, d);
   col = mix(col, vec3(1.0, 0.95, 0.7), sun);
 
   // 海（画面の下 40%）
@@ -230,7 +232,7 @@ void main() {
 # やってみよう
 
 * 太陽の位置 `sunPos` を変えてみる
-* `smoothstep(0.08, 0.07, d)` を `smoothstep(0.08, 0.0, d)` にすると？（ぼんやりした太陽になります）
+* `smoothstep(0.08, 0.077, d)` を `smoothstep(0.08, 0.0, d)` にすると？（ぼんやりした太陽になります）
 * 空の色を夕焼け色（オレンジ〜紫）にしてみる
 
 # まとめ
