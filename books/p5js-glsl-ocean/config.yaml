@@ -1,0 +1,30 @@
+title: "p5.js と GLSL で海を描こう ─ 数学が苦手な人のためのシェーダー入門"
+summary: |-
+
+  p5.js で GLSL シェーダーを動かし，最終的には「3D の海がうねり，夕日がきらめく」リアルタイムアニメーションを作るまでを，ステップバイステップで解説する入門書です．
+
+  「リアルタイムグラフィックスの数学」のようなシェーダーの本に興味はあるけど，数式がずらっと並んでいるとちょっと…という人に向けて書きました．
+
+  * 数式はできるだけ「グラフ」と「色」で確認しながら進めます
+  * 各章のコードはコピペでそのまま動きます（p5.js Web Editor で OK）
+  * 前半で 2D の海のイラスト，後半で 3D の海を作ります
+  * ステップ6（2D の海の完成）までは無料で読めます
+
+  ベクトルや三角関数は「使いながら覚える」スタイルなので，高校数学をすっかり忘れてしまった人でも大丈夫です🌊
+
+topics: ["p5js", "GLSL", "シェーダー", "creativecoding", "入門書"]
+published: false
+price: 500
+chapters:
+  - introduction
+  - setup
+  - coordinates-and-color
+  - math-tools
+  - moving-waves
+  - noise
+  - ocean-2d
+  - camera-and-ray
+  - wave-surface
+  - ocean-lighting
+  - finishing
+  - next-steps
