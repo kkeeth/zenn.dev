@@ -231,14 +231,14 @@ myShader.setUniform('uTime', millis() / 1000);
 
 画面の青さが，ゆっくり明るくなったり暗くなったりすれば成功です．
 
-* `uniform float uTime;`：「JavaScript から `uTime` という名前の小数を受け取るよ」という宣言
+* `uniform float uTime;`：「JavaScript から `uTime` という名前の小数を受け取るよ」という宣言．`float` が型，`uTime` が変数名で，先頭の `uniform` は「この変数は JavaScript から値を受け取る」ことを表す目印（修飾子）です．名前の先頭の `u` は uniform であることが分かるようにつける慣習です
 * `sin(uTime)`：-1〜1 を行ったり来たりする値
 * `0.5 + 0.5 * sin(uTime)`：それを 0〜1 に変換したもの
 
 `sin` についてはステップ3でじっくり扱います．今は「行ったり来たりする値が作れる」とだけ覚えておけば十分です．
 
 :::message
-JavaScript 側では `uResolution`（画面サイズ）も渡していますが，今回のシェーダーでは使っていません．使わない uniform は無視されるだけなので問題ありません．次の章から使います．
+JavaScript 側では `setUniform('uResolution', [width, height])` で画面の幅と高さも渡していますが，今回のシェーダーでは使っていません．使わない uniform は無視されるだけなので問題ありません．次の章から使います．
 :::
 
 # まとめ

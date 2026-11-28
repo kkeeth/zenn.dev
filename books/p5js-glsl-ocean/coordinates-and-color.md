@@ -36,6 +36,8 @@ p5.js の普段の座標は「左上が原点で，下に行くほど y が増�
  }
 ```
 
+`uniform vec2 uResolution;` は，1.3 の `draw()` で `setUniform('uResolution', [width, height])` として渡している **画面の幅と高さ（ピクセル数）** を受け取る宣言です．2つの数なので型は `vec2` で，`uResolution.x` が幅，`uResolution.y` が高さです．
+
 ![uv 座標を色にしたもの](/images/books/p5js-glsl-ocean/03_uv.png)
 
 これはシェーダーの「Hello, World!」のようなものです．
