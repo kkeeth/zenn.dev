@@ -36,7 +36,7 @@ Shadertoy のコードは，この本のコードとほぼ同じ GLSL ですが�
 | `fragCoord` | `gl_FragCoord.xy` |
 | `fragColor = ...` | `gl_FragColor = ...` |
 
-つまり，Shadertoy のコードを p5.js で動かしたいときは，次のように「つなぎ」を書けば，ほとんどそのまま動きます（`iResolution` は Shadertoy では `vec3` ですが，`.xy` しか使っていないことがほとんどです）．
+つまり，Shadertoy のコードを p5.js で動かしたいときは，次のように「つなぎ」を書けば，ほとんどそのまま動きます（`iResolution` は Shadertoy では `vec3` ですが，`.xy` しか使っていないことがほとんどです）．これまでの海のコードとは別の，新しい `frag` のひな形です．
 
 ```glsl
 precision highp float;

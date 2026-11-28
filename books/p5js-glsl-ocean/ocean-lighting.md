@@ -15,13 +15,29 @@ title: "ステップ9: 光と色 ─ 海を完成させる"
 5. **泡**：波頭の白
 6. **霧**：遠くが空に溶ける
 
-1つずつ足していきましょう．以下のコードは，前の章の完成コードの `main()` の中の
+1つずつ足していきましょう．水面の色の計算は長くなるので，`shadeOcean` という関数にまとめます．まず，前の章の完成コードの `oceanNormal` の後ろに，次の関数を新しく追加します．中身はひとまず前の章と同じ「法線を色として表示」です．
 
 ```glsl
-col = n * 0.5 + 0.5;   // 法線を色として表示
+vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
+  vec3 col = n * 0.5 + 0.5;   // 法線を色として表示
+  return col;
+}
 ```
 
-の部分を置き換えていく形で進めます．
+`main()` からはこの関数を呼ぶように変えます．
+
+```diff glsl
+     vec3 n = oceanNormal(p.xz, max(0.02, t * 0.004));
+-    col = n * 0.5 + 0.5;   // 法線を色として表示
++    col = shadeOcean(p, n, rd);
+     float fog = 1.0 - exp(-t * 0.008);
+```
+
+* `p`：レイが海面に当たった場所
+* `n`：その場所の法線
+* `rd`：視線の向き
+
+以降は，この `shadeOcean` の中身を書き換えていきます．
 
 # 9.1 太陽を置く
 
@@ -56,9 +72,15 @@ vec3 skyColor(vec3 rd) {
 
 一番シンプルな光の計算は，**面が太陽のほうを向いているほど明るい** というものです．
 
-```glsl
-float diff = max(dot(n, SUN_DIR), 0.0);
-col = vec3(0.0, 0.3, 0.4) * diff;
+法線の色の代わりに，この明るさで海の色を塗ってみます．
+
+```diff glsl
+ vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
+-  vec3 col = n * 0.5 + 0.5;   // 法線を色として表示
++  float diff = max(dot(n, SUN_DIR), 0.0);
++  vec3 col = vec3(0.0, 0.3, 0.4) * diff;
+   return col;
+ }
 ```
 
 法線 `n` と太陽の方向の内積なので，
@@ -73,9 +95,16 @@ col = vec3(0.0, 0.3, 0.4) * diff;
 
 水面は鏡のように空を映します．鏡に映るものを計算するには，**視線が水面で跳ね返った方向** を求めて，その方向の空の色を取ってきます．
 
-```glsl
-vec3 refl = skyColor(reflect(rd, n));
-col = refl;
+拡散光の代わりに，跳ね返った方向の空の色をそのまま使ってみます．
+
+```diff glsl
+ vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
+-  float diff = max(dot(n, SUN_DIR), 0.0);
+-  vec3 col = vec3(0.0, 0.3, 0.4) * diff;
++  vec3 refl = skyColor(reflect(rd, n));
++  vec3 col = refl;
+   return col;
+ }
 ```
 
 `reflect(rd, n)` は，「`rd` の向きで飛んできた視線が，法線 `n` の面で跳ね返ったときの向き」を計算してくれる GLSL の組み込み関数です．ビリヤードの球が壁で跳ね返るのと同じです．
@@ -108,16 +137,29 @@ float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
 col = mix(water, refl, fresnel);
 ```
 
+水の色 `water` は次の 9.5 で作るので，コードへの追加は 9.5 でまとめて行います．
+
 # 9.5 水の色
 
 フレネルの「反射しない分」は，水の中から出てくる色です．深い海は濃い紺色，光が透ける波の上のほうは明るい青緑に見えます．
 
-```glsl
-vec3 deep = vec3(0.01, 0.06, 0.12);
-vec3 shallow = vec3(0.05, 0.30, 0.32);
-float hNorm = clamp(p.y / MAX_H, 0.0, 1.0);
-vec3 water = mix(deep, shallow, hNorm * hNorm);
-water += shallow * 0.3 * max(dot(n, SUN_DIR), 0.0);
+9.4 のフレネルと合わせて，`shadeOcean` を次のように変えます．
+
+```diff glsl
+ vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
++  float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+   vec3 refl = skyColor(reflect(rd, n));
+-  vec3 col = refl;
++
++  vec3 deep = vec3(0.01, 0.06, 0.12);
++  vec3 shallow = vec3(0.05, 0.30, 0.32);
++  float hNorm = clamp(p.y / MAX_H, 0.0, 1.0);
++  vec3 water = mix(deep, shallow, hNorm * hNorm);
++  water += shallow * 0.3 * max(dot(n, SUN_DIR), 0.0);
++
++  vec3 col = mix(water, refl, fresnel);
+   return col;
+ }
 ```
 
 * `hNorm`：当たった場所の高さを 0〜1 にしたもの（谷が 0，山のてっぺんが 1）
@@ -132,9 +174,15 @@ water += shallow * 0.3 * max(dot(n, SUN_DIR), 0.0);
 
 太陽の光が水面でギラッと光る，あのきらめきです．
 
-```glsl
-float spec = pow(max(dot(reflect(rd, n), SUN_DIR), 0.0), 300.0);
-col += vec3(1.0, 0.9, 0.7) * spec * 3.0;
+`return` の前に追加します．
+
+```diff glsl
+   vec3 col = mix(water, refl, fresnel);
++
++  float spec = pow(max(dot(reflect(rd, n), SUN_DIR), 0.0), 300.0);
++  col += vec3(1.0, 0.9, 0.7) * spec * 3.0;
+   return col;
+ }
 ```
 
 * `reflect(rd, n)`：跳ね返った視線の向き
@@ -149,16 +197,22 @@ col += vec3(1.0, 0.9, 0.7) * spec * 3.0;
 
 波の一番高いところに，うっすら白い泡を乗せます．
 
-```glsl
-float foam = smoothstep(0.55, 0.8, hNorm);
-col = mix(col, vec3(0.9, 0.95, 1.0), foam * 0.5);
+ハイライトの後ろに追加します．
+
+```diff glsl
+   col += vec3(1.0, 0.9, 0.7) * spec * 3.0;
++
++  float foam = smoothstep(0.55, 0.8, hNorm);
++  col = mix(col, vec3(0.9, 0.95, 1.0), foam * 0.5);
+   return col;
+ }
 ```
 
 高さが 55% を超えたあたりから白くしていきます．`0.55` を小さくすると泡だらけの荒れた海に，大きくすると穏やかな海になります．
 
 # 9.8 霧
 
-最後に，ステップ7と同じく，遠くを空の色に溶かします．
+最後に，ステップ7と同じく，遠くを空の色に溶かします．霧は前の章の完成コードの `main()` にすでに入っているので，コードの変更はありません．
 
 ```glsl
 float fog = 1.0 - exp(-t * 0.008);
@@ -169,7 +223,7 @@ col = mix(col, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
 
 # 9.9 完成コード
 
-ここまでの水面の色の計算を `shadeOcean` という関数にまとめました．
+ここまでの変更をすべて反映した `frag` の中身です．
 
 ```glsl
 precision highp float;
@@ -288,8 +342,9 @@ vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
 
-  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);
-  vec3 target = ro + vec3(0.0, -0.12, 1.0);
+  // カメラ
+  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
+  vec3 target = ro + vec3(0.0, -0.12, 1.0);        // 見ている点
   vec3 forward = normalize(target - ro);
   vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
   vec3 up = cross(forward, right);

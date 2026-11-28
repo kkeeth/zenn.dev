@@ -56,8 +56,19 @@ vec3 p = ro + rd * t;
 
 3D では，**画面の中心が (0, 0)** になっていると便利です（カメラの正面 = 画面の中心なので）．
 
+この章からは，ステップ6の2Dの海を書き換えるのではなく，**新しいシェーダーを一から書いていきます**．`frag` の中身を次のコードに置き換えてください．
+
 ```glsl
-vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+precision highp float;
+
+uniform vec2 uResolution;
+uniform float uTime;
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+
+  gl_FragColor = vec4(uv + 0.5, 0.0, 1.0);
+}
 ```
 
 * `gl_FragCoord.xy - 0.5 * uResolution`：画面の中心を 0 にずらす
@@ -65,17 +76,26 @@ vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
 
 これで uv は，y が -0.5〜0.5，x が横長画面なら -0.9〜0.9 くらいの範囲になります．
 
+`gl_FragColor` の行は確認用です．`uv + 0.5` で色にしているので，画面の中心が `(0.5, 0.5)` の色（暗めの黄色）になっていれば OK です．
+
 # 7.3 カメラを作る
 
-次に，各ピクセルのレイの向き `rd` を作ります．
+次に，各ピクセルのレイの向き `rd` を作ります．`main()` の uv の後ろに追加します．
 
-```glsl
-vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
-vec3 target = ro + vec3(0.0, -0.12, 1.0);        // 見ている点
-vec3 forward = normalize(target - ro);
-vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
-vec3 up = cross(forward, right);
-vec3 rd = normalize(uv.x * right + uv.y * up + 1.6 * forward);
+```diff glsl
+ void main() {
+   vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+ 
++  // カメラ
++  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
++  vec3 target = ro + vec3(0.0, -0.12, 1.0);        // 見ている点
++  vec3 forward = normalize(target - ro);
++  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
++  vec3 up = cross(forward, right);
++  vec3 rd = normalize(uv.x * right + uv.y * up + 1.6 * forward);
++
+   gl_FragColor = vec4(uv + 0.5, 0.0, 1.0);
+ }
 ```
 
 一気に出てきましたが，1行ずつ見ていきましょう．
@@ -118,6 +138,8 @@ vec3 rd = normalize(uv.x * right + uv.y * up + 1.6 * forward);
 
 まず，レイが何にも当たらなかったときの色＝空の色を決めます．2D のときは「画面の y 座標」でグラデーションを作りましたが，3D では **レイがどれくらい上を向いているか（`rd.y`）** で決めます．
 
+空の色を返す関数 `skyColor` を新しく作ります．`uniform` の宣言と `main()` の間に置いてください．
+
 ```glsl
 vec3 skyColor(vec3 rd) {
   float y = max(rd.y, 0.0);
@@ -129,6 +151,20 @@ vec3 skyColor(vec3 rd) {
 * 真上（`rd.y` = 1）→ 濃い青
 
 `pow(y, 0.6)` は，地平線近くで色が早めに青くなるように調整しています．
+
+`main()` の確認用の色を，空の色に置き換えます．
+
+```diff glsl
+   vec3 rd = normalize(uv.x * right + uv.y * up + 1.6 * forward);
+ 
+-  gl_FragColor = vec4(uv + 0.5, 0.0, 1.0);
++  vec3 col = skyColor(rd);
++
++  gl_FragColor = vec4(col, 1.0);
+ }
+```
+
+カメラが少し下を向いているので，画面の下のほうは地平線の白っぽい色になります．
 
 # 7.5 平らな海との交差
 
@@ -157,10 +193,25 @@ vec3 p = ro + rd * t;
 
 本当に 3D になっているか確かめるために，海面に **市松模様** を描いてみます．
 
-```glsl
-vec2 cell = floor(p.xz);
-float checker = mod(cell.x + cell.y, 2.0);
-vec3 sea = mix(vec3(0.0, 0.15, 0.3), vec3(0.0, 0.3, 0.5), checker);
+7.5 の交差の計算とあわせて，`main()` に追加します．
+
+```diff glsl
+   vec3 col = skyColor(rd);
+ 
++  // 高さ 0 の平らな海と交差するか？
++  if (rd.y < 0.0) {
++    float t = ro.y / -rd.y;
++    vec3 p = ro + rd * t;
++
++    // 市松模様（遠近感の確認用）
++    vec2 cell = floor(p.xz);
++    float checker = mod(cell.x + cell.y, 2.0);
++    vec3 sea = mix(vec3(0.0, 0.15, 0.3), vec3(0.0, 0.3, 0.5), checker);
++    col = sea;
++  }
++
+   gl_FragColor = vec4(col, 1.0);
+ }
 ```
 
 * `p.xz`：当たった場所の，横（x）と奥行き（z）．海面上の 2D の位置です
@@ -173,9 +224,16 @@ vec3 sea = mix(vec3(0.0, 0.15, 0.3), vec3(0.0, 0.3, 0.5), checker);
 
 このままだと，遠くの市松模様がチラチラして汚く見えます．ステップ6でも出てきた **空気遠近法** で，遠くのものほど空の色に溶かしましょう．
 
-```glsl
-float fog = 1.0 - exp(-t * 0.02);
-col = mix(sea, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
+`col = sea;` の行を，霧を混ぜる形に置き換えます．
+
+```diff glsl
+     vec3 sea = mix(vec3(0.0, 0.15, 0.3), vec3(0.0, 0.3, 0.5), checker);
+-    col = sea;
++
++    // 遠くほど空の色に溶かす（霧）
++    float fog = 1.0 - exp(-t * 0.02);
++    col = mix(sea, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
+   }
 ```
 
 * `exp(-t * 0.02)` は，距離 `t` が 0 なら 1，遠くなるほど 0 に近づく
@@ -185,6 +243,8 @@ col = mix(sea, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
 これで，遠くの海が空に自然に溶け込みます．
 
 # 7.8 完成コード
+
+ここまでの変更をすべて反映した `frag` の中身です．
 
 ```glsl
 precision highp float;

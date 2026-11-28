@@ -9,7 +9,7 @@ free: true
 
 # 3.1 グラフを描くシェーダー
 
-まずは「グラフ用紙」を用意します．
+まずは「グラフ用紙」を用意します．前の章とは別の新しいシェーダーなので，`frag` の中身をまるごと次のコードに置き換えてください．
 
 ```glsl
 precision highp float;
@@ -98,8 +98,10 @@ A * sin(x * k + phase)
 試しに，水色の線の行を次のように変えてみましょう．
 
 ```diff glsl
+   // sin を時間でずらす（水色）
 -  col = mix(col, vec3(0.3, 0.8, 1.0), plot(y, sin(x * 2.0 + uTime)));
 +  col = mix(col, vec3(0.3, 0.8, 1.0), plot(y, 0.5 * sin(x * 4.0 - uTime * 2.0)));
+   // smoothstep（オレンジ）
 ```
 
 高さが半分で，細かく，右に速く流れる波になりましたか？
@@ -118,7 +120,7 @@ A * sin(x * k + phase)
 
 # 3.4 その他の便利な関数
 
-`plot` の中身を書き換えて，形を確かめてみてください．
+`plot` の行を追加して，形を確かめてみてください．
 
 | 関数 | 形 | よく使う場面 |
 | --- | --- | --- |
@@ -131,10 +133,14 @@ A * sin(x * k + phase)
 | `exp(-x)` | 1 からだんだん 0 に近づく | 光のにじみ・霧 |
 | `max(a, b)` | 大きいほう | マイナスを 0 にする |
 
-たとえば `fract` は：
+たとえば `fract` なら，`gl_FragColor` の前に1行追加します．
 
-```glsl
-col = mix(col, vec3(0.3, 1.0, 0.3), plot(y, fract(x)));
+```diff glsl
+   col = mix(col, vec3(1.0, 0.6, 0.2), plot(y, smoothstep(-1.0, 1.0, x)));
++  // fract（緑）
++  col = mix(col, vec3(0.3, 1.0, 0.3), plot(y, fract(x)));
+ 
+   gl_FragColor = vec4(col, 1.0);
 ```
 
 ## `pow` で形を変える
@@ -146,9 +152,15 @@ col = mix(col, vec3(0.3, 1.0, 0.3), plot(y, fract(x)));
 
 という変形ができます．
 
-```glsl
-float t = 0.5 + 0.5 * sin(x);  // 0〜1 の波
-col = mix(col, vec3(1.0, 0.3, 0.5), plot(y, pow(t, 4.0)));
+これも `gl_FragColor` の前に追加して確かめます．
+
+```diff glsl
+   col = mix(col, vec3(1.0, 0.6, 0.2), plot(y, smoothstep(-1.0, 1.0, x)));
++  // pow（ピンク）
++  float t = 0.5 + 0.5 * sin(x);  // 0〜1 の波
++  col = mix(col, vec3(1.0, 0.3, 0.5), plot(y, pow(t, 4.0)));
+ 
+   gl_FragColor = vec4(col, 1.0);
 ```
 
 なめらかだった波が，**山だけとがって谷が平らな形** になったのがわかるでしょうか．本物の海の波も，山がとがって谷がなだらかなので，この形はとても役に立ちます．

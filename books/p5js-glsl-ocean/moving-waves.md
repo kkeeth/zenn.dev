@@ -16,7 +16,7 @@ free: true
 
 # 4.2 1本の波
 
-まずは `sin` 1本でやってみましょう．
+まずは `sin` 1本でやってみましょう．前の章のグラフとは別の新しいシェーダーなので，`frag` の中身をまるごと次のコードに置き換えてください．
 
 ```glsl
 precision highp float;
@@ -66,16 +66,27 @@ float h = 0.5 + 0.05 * sin(uv.x * 3.0 + uTime);
 
 1本の `sin` だと，きれいすぎて「海」というより「理科の教科書の波」ですね．本物の海の波は，**大きいうねり・中くらいの波・細かいさざ波が重なり合って** できています．
 
-そこで，`sin` を何本か **足し算** します．
+そこで，`sin` を何本か **足し算** する関数 `waveHeight` を `main()` の上に追加し，高さの計算をこの関数に置き換えます．
 
-```glsl
-float waveHeight(float x, float t) {
-  float h = 0.0;
-  h += 0.050 * sin(x * 3.0 + t * 1.0);   // 大きなうねり
-  h += 0.025 * sin(x * 7.0 - t * 1.6);   // 中くらいの波（逆向き）
-  h += 0.012 * sin(x * 13.0 + t * 2.3);  // さざ波
-  return h;
-}
+```diff glsl
+ uniform float uTime;
+ 
++float waveHeight(float x, float t) {
++  float h = 0.0;
++  h += 0.050 * sin(x * 3.0 + t * 1.0);   // 大きなうねり
++  h += 0.025 * sin(x * 7.0 - t * 1.6);   // 中くらいの波（逆向き）
++  h += 0.012 * sin(x * 13.0 + t * 2.3);  // さざ波
++  return h;
++}
++
+ void main() {
+   vec2 uv = gl_FragCoord.xy / uResolution.y;
+ 
+   vec3 col = mix(vec3(0.85, 0.92, 1.0), vec3(0.10, 0.35, 0.75), uv.y);
+ 
+-  float h = 0.5 + 0.05 * sin(uv.x * 3.0 + uTime);
++  float h = 0.5 + waveHeight(uv.x, uTime);
+   if (uv.y < h) {
 ```
 
 ポイントは：
@@ -115,7 +126,26 @@ col = mix(col, water, mask);
 
 `depth` が 0（水面ちょうど）から 0.003 の間でなめらかに切り替わるので，ふちがきれいになります．
 
+ここまでをまとめて，`if` の部分を次のように置き換えます．
+
+```diff glsl
+   float h = 0.5 + waveHeight(uv.x, uTime);
+-  if (uv.y < h) {
+-    col = vec3(0.0, 0.3, 0.5);
+-  }
++  float depth = h - uv.y;   // 水面からの深さ（水中ならプラス）
++
++  vec3 water = mix(vec3(0.1, 0.45, 0.65), vec3(0.0, 0.08, 0.2), clamp(depth * 2.0, 0.0, 1.0));
++  float mask = smoothstep(0.0, 0.003, depth);
++  col = mix(col, water, mask);
+ 
+   gl_FragColor = vec4(col, 1.0);
+ }
+```
+
 # 4.5 完成コード
+
+ここまでの変更をすべて反映した `frag` の中身です．
 
 ```glsl
 precision highp float;
@@ -125,20 +155,19 @@ uniform float uTime;
 
 float waveHeight(float x, float t) {
   float h = 0.0;
-  h += 0.050 * sin(x * 3.0 + t * 1.0);
-  h += 0.025 * sin(x * 7.0 - t * 1.6);
-  h += 0.012 * sin(x * 13.0 + t * 2.3);
+  h += 0.050 * sin(x * 3.0 + t * 1.0);   // 大きなうねり
+  h += 0.025 * sin(x * 7.0 - t * 1.6);   // 中くらいの波（逆向き）
+  h += 0.012 * sin(x * 13.0 + t * 2.3);  // さざ波
   return h;
 }
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uResolution.y;
 
-  vec3 sky = mix(vec3(0.85, 0.92, 1.0), vec3(0.10, 0.35, 0.75), uv.y);
-  vec3 col = sky;
+  vec3 col = mix(vec3(0.85, 0.92, 1.0), vec3(0.10, 0.35, 0.75), uv.y);
 
   float h = 0.5 + waveHeight(uv.x, uTime);
-  float depth = h - uv.y;
+  float depth = h - uv.y;   // 水面からの深さ（水中ならプラス）
 
   vec3 water = mix(vec3(0.1, 0.45, 0.65), vec3(0.0, 0.08, 0.2), clamp(depth * 2.0, 0.0, 1.0));
   float mask = smoothstep(0.0, 0.003, depth);

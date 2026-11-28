@@ -54,8 +54,9 @@ function mouseDragged() {
 ```
 
 ```diff glsl
-   vec3 ro = vec3(0.0, 3.0, uTime * 1.5);
--  vec3 target = ro + vec3(0.0, -0.12, 1.0);
+   // カメラ
+   vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
+-  vec3 target = ro + vec3(0.0, -0.12, 1.0);        // 見ている点
 +  float yaw = uLook.x;
 +  float pitch = uLook.y;
 +  vec3 lookDir = vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
@@ -303,7 +304,8 @@ vec3 shadeOcean(vec3 p, vec3 n, vec3 rd) {
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
 
-  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);
+  // カメラ
+  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
   float yaw = uLook.x;
   float pitch = uLook.y;
   vec3 lookDir = vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));

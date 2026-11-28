@@ -35,6 +35,8 @@ float x = dot(p, dir) * freq + phase;
 
 # 8.3 1本の波の形
 
+1本の波を返す関数 `wave` を新しく作り，`skyColor` の前に追加します．
+
 ```glsl
 // 1本の波：0〜1 の値を返す．sharp を大きくすると波頭がとがる
 float wave(vec2 p, vec2 dir, float freq, float phase, float sharp) {
@@ -52,12 +54,12 @@ float wave(vec2 p, vec2 dir, float freq, float phase, float sharp) {
 3. `x += 1.5 * noise(...)`：波の位置をノイズで少しずらす．これがないと，波がまっすぐな列になって **規則的すぎる「ウロコ模様」** に見えてしまいます
 
 :::message
-`noise` 関数はステップ5で作ったものと同じです（`hash` も一緒にコピーします）．
+`noise` 関数はステップ5で作ったものと同じです．`hash` と `noise` をステップ5からコピーして，`wave` より前に置いてください．
 :::
 
 # 8.4 波を重ねる
 
-2D と同じく，大きな波から小さな波まで重ねます．
+2D と同じく，大きな波から小さな波まで重ねます．海面の高さを返す関数 `oceanHeight` を新しく作り，`wave` の後ろに追加します．
 
 ```glsl
 float oceanHeight(vec2 p) {
@@ -77,7 +79,7 @@ float oceanHeight(vec2 p) {
 }
 ```
 
-ステップ5の fBm とほとんど同じ形ですね！違いは，**1回ごとに波の向きを回転させている** ことです．
+ステップ5の fBm とほとんど同じ形ですね！違いは，**1回ごとに波の向きを回転させている** ことです．回転に使う関数 `rot` も新しく作り，`hash` の前に追加します．
 
 ```glsl
 mat2 rot(float a) {
@@ -95,11 +97,14 @@ mat2 rot(float a) {
 
 実は，**深い海では，細かい波ほど遅く，大きなうねりほど速く進みます**．ただし，このコードの `speed` は `sin` の中で「位相」をずらす速さなので，波の山が実際に動く速さは `speed / freq` です．`freq` が 1.9 倍になる一方 `speed` は 1.38 倍（≒ 1.9 の平方根）なので，実際の進む速さは **細かい波ほど遅く** なります．物理の法則に（ざっくり）合わせているわけです．数字の意味がわからなくても，「この比率にすると自然に見える」と思っておけば OK です．
 
-`amp` の合計は 0.8 + 0.4 + 0.2 + … ≒ 1.58 なので，海面の高さは **0〜1.6 の間** に収まります．これを `MAX_H` という定数にしておきます．次で使います．
+`amp` の合計は 0.8 + 0.4 + 0.2 + … ≒ 1.58 なので，海面の高さは **0〜1.6 の間** に収まります．これを `MAX_H` という定数にしておきます．次で使います．波を重ねる回数 `OCTAVES` と一緒に，`uniform` の下に追加します．
 
-```glsl
-const int OCTAVES = 6;
-const float MAX_H = 1.6;     // 波の最大の高さ（振幅の合計より少し大きく）
+```diff glsl
+ uniform vec2 uResolution;
+ uniform float uTime;
++
++const int OCTAVES = 6;
++const float MAX_H = 1.6;     // 波の最大の高さ（振幅の合計より少し大きく）
 ```
 
 # 8.5 レイと波の当たりを探す（レイマーチング）
@@ -137,7 +142,15 @@ float tNear = (ro.y - MAX_H) / -rd.y;  // 高さ MAX_H の面に届く距離
 float tFar = ro.y / -rd.y;             // 高さ 0 の面に届く距離
 ```
 
-がわかるので，`tNear` から `tFar` までを，80等分して順番に調べていきます．
+がわかるので，`tNear` から `tFar` までを，80等分して順番に調べていきます．分割数は定数 `STEPS` にしておきます．
+
+```diff glsl
+ const int OCTAVES = 6;
+ const float MAX_H = 1.6;     // 波の最大の高さ（振幅の合計より少し大きく）
++const int STEPS = 80;
+```
+
+レイと海面の当たりを探す関数 `traceOcean` を新しく作り，`skyColor` の後ろに追加します．
 
 ```glsl
 float traceOcean(vec3 ro, vec3 rd) {
@@ -207,7 +220,7 @@ return mix(tPrev, t, dPrev / (dPrev - d));
 * 平らな水面の法線は真上 `(0, 1, 0)`
 * 傾いた面の法線は，傾いた分だけ倒れる
 
-法線は，**すぐ隣の高さと比べる** ことで求められます．
+法線は，**すぐ隣の高さと比べる** ことで求められます．法線を求める関数 `oceanNormal` を新しく作り，`traceOcean` の後ろに追加します．
 
 ```glsl
 vec3 oceanNormal(vec2 p, float eps) {
@@ -232,11 +245,34 @@ vec3 n = oceanNormal(p.xz, max(0.02, t * 0.004));
 
 計算結果を目で確かめるために，ステップ2の「値をそのまま色にする」テクニックを使います．
 
-```glsl
-col = n * 0.5 + 0.5;   // 法線を色として表示
+`main()` の平らな海の部分を，`traceOcean` と `oceanNormal` を使う形に置き換えます．
+
+```diff glsl
+   vec3 col = skyColor(rd);
+-
+-  // 高さ 0 の平らな海と交差するか？
+-  if (rd.y < 0.0) {
+-    float t = ro.y / -rd.y;
++  float t = traceOcean(ro, rd);
++  if (t > 0.0) {
+     vec3 p = ro + rd * t;
+-
+-    // 市松模様（遠近感の確認用）
+-    vec2 cell = floor(p.xz);
+-    float checker = mod(cell.x + cell.y, 2.0);
+-    vec3 sea = mix(vec3(0.0, 0.15, 0.3), vec3(0.0, 0.3, 0.5), checker);
+-
+-    // 遠くほど空の色に溶かす（霧）
+-    float fog = 1.0 - exp(-t * 0.02);
+-    col = mix(sea, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
++    vec3 n = oceanNormal(p.xz, max(0.02, t * 0.004));
++    col = n * 0.5 + 0.5;   // 法線を色として表示
++    float fog = 1.0 - exp(-t * 0.008);
++    col = mix(col, skyColor(vec3(rd.x, 0.0, rd.z)), fog);
+   }
 ```
 
-法線の各成分は -1〜1 なので，`* 0.5 + 0.5` で 0〜1 に変換して色にしています．
+法線の各成分は -1〜1 なので，`* 0.5 + 0.5` で 0〜1 に変換して色にしています．霧は，波が見えるように `0.02` → `0.008` と薄くしました．
 
 * 真上を向いた面 `(0, 1, 0)` → `(0.5, 1.0, 0.5)` → 明るい緑
 * 法線が右に倒れた面 → 赤っぽく
@@ -246,7 +282,28 @@ col = n * 0.5 + 0.5;   // 法線を色として表示
 
 # 8.7 完成コード
 
-空の関数には，次の章で使う **太陽** も入れておきました（`SUN_DIR` が太陽の方向です）．
+完成コードに進む前に，次の章で使う **太陽** を空の関数に入れておきます（`SUN_DIR` が太陽の方向です）．定数の下に `SUN_DIR` を追加し，`skyColor` を次のように変えます．
+
+```diff glsl
+ const int STEPS = 80;
+ 
++#define SUN_DIR normalize(vec3(0.0, 0.18, 1.0))
++
+```
+
+```diff glsl
+ vec3 skyColor(vec3 rd) {
+   float y = max(rd.y, 0.0);
+-  return mix(vec3(0.80, 0.86, 0.92), vec3(0.18, 0.40, 0.75), pow(y, 0.6));
++  vec3 col = mix(vec3(0.80, 0.86, 0.92), vec3(0.18, 0.40, 0.75), pow(y, 0.6));
++  float sun = max(dot(rd, SUN_DIR), 0.0);
++  col += vec3(1.0, 0.85, 0.6) * pow(sun, 2000.0) * 3.0; // 太陽の本体
++  col += vec3(1.0, 0.7, 0.4) * pow(sun, 64.0) * 0.3;    // 太陽のまわりの光
++  return col;
+ }
+```
+
+ここまでの変更をすべて反映した `frag` の中身です．
 
 ```glsl
 precision highp float;
@@ -255,7 +312,7 @@ uniform vec2 uResolution;
 uniform float uTime;
 
 const int OCTAVES = 6;
-const float MAX_H = 1.6;     // 波の最大の高さ（下の振幅の合計より少し大きく）
+const float MAX_H = 1.6;     // 波の最大の高さ（振幅の合計より少し大きく）
 const int STEPS = 80;
 
 #define SUN_DIR normalize(vec3(0.0, 0.18, 1.0))
@@ -310,7 +367,7 @@ vec3 skyColor(vec3 rd) {
   vec3 col = mix(vec3(0.80, 0.86, 0.92), vec3(0.18, 0.40, 0.75), pow(y, 0.6));
   float sun = max(dot(rd, SUN_DIR), 0.0);
   col += vec3(1.0, 0.85, 0.6) * pow(sun, 2000.0) * 3.0; // 太陽の本体
-  col += vec3(1.0, 0.7, 0.4) * pow(sun, 32.0) * 0.3;    // 太陽のまわりの光
+  col += vec3(1.0, 0.7, 0.4) * pow(sun, 64.0) * 0.3;    // 太陽のまわりの光
   return col;
 }
 
@@ -345,8 +402,9 @@ vec3 oceanNormal(vec2 p, float eps) {
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
 
-  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);
-  vec3 target = ro + vec3(0.0, -0.12, 1.0);
+  // カメラ
+  vec3 ro = vec3(0.0, 3.0, uTime * 1.5);           // カメラの位置
+  vec3 target = ro + vec3(0.0, -0.12, 1.0);        // 見ている点
   vec3 forward = normalize(target - ro);
   vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), forward));
   vec3 up = cross(forward, right);

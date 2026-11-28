@@ -20,15 +20,20 @@ p5.js の普段の座標は「左上が原点で，下に行くほど y が増�
 
 `gl_FragCoord` は画面サイズによって範囲が変わるので扱いにくいです．そこで，画面サイズ `uResolution` で割って **0〜1 の範囲** にそろえます．この 0〜1 にそろえた座標を，慣習的に **uv** と呼びます．
 
-```glsl
-precision highp float;
+1.5 のシェーダーを次のように書き換えます．
 
-uniform vec2 uResolution;
-
-void main() {
-  vec2 uv = gl_FragCoord.xy / uResolution;
-  gl_FragColor = vec4(uv.x, uv.y, 0.0, 1.0);
-}
+```diff glsl
+ precision highp float;
+ 
+-uniform float uTime;
++uniform vec2 uResolution;
+ 
+ void main() {
+-  float b = 0.5 + 0.5 * sin(uTime);
+-  gl_FragColor = vec4(0.0, 0.3, b, 1.0);
++  vec2 uv = gl_FragCoord.xy / uResolution;
++  gl_FragColor = vec4(uv.x, uv.y, 0.0, 1.0);
+ }
 ```
 
 ![uv 座標を色にしたもの](/images/books/p5js-glsl-ocean/03_uv.png)
@@ -58,10 +63,20 @@ mix(a, b, t)
 
 つまり「`a` から `b` へ，`t` の割合だけ近づける」関数です．`a` と `b` には数だけでなく色（`vec3`）も渡せます．
 
-```glsl
-vec3 skyBottom = vec3(0.85, 0.92, 1.0); // 地平線付近：白っぽい水色
-vec3 skyTop = vec3(0.10, 0.35, 0.75);   // 上空：濃い青
-vec3 col = mix(skyBottom, skyTop, uv.y);
+uv を色にしていた行を，空のグラデーションに置き換えます．
+
+```diff glsl
+ void main() {
+   vec2 uv = gl_FragCoord.xy / uResolution;
+-  gl_FragColor = vec4(uv.x, uv.y, 0.0, 1.0);
++
++  // 空のグラデーション
++  vec3 skyBottom = vec3(0.85, 0.92, 1.0); // 地平線付近：白っぽい水色
++  vec3 skyTop = vec3(0.10, 0.35, 0.75);   // 上空：濃い青
++  vec3 col = mix(skyBottom, skyTop, uv.y);
++
++  gl_FragColor = vec4(col, 1.0);
+ }
 ```
 
 `uv.y` は下で 0，上で 1 なので，下から上へ白っぽい水色 → 濃い青のグラデーションになります．
@@ -102,6 +117,29 @@ vec2 p = vec2(uv.x * aspect, uv.y);
 
 こうすると x と y の「1」が同じ長さになり，ちゃんとした円になります．
 
+ここまでをまとめて，太陽を追加しましょう．
+
+```diff glsl
+ void main() {
+   vec2 uv = gl_FragCoord.xy / uResolution;
++  float aspect = uResolution.x / uResolution.y;
+ 
+   // 空のグラデーション
+   vec3 skyBottom = vec3(0.85, 0.92, 1.0); // 地平線付近：白っぽい水色
+   vec3 skyTop = vec3(0.10, 0.35, 0.75);   // 上空：濃い青
+   vec3 col = mix(skyBottom, skyTop, uv.y);
+ 
++  // 太陽（円）
++  vec2 p = vec2(uv.x * aspect, uv.y);
++  vec2 sunPos = vec2(0.5 * aspect, 0.7);
++  float d = length(p - sunPos);
++  float sun = smoothstep(0.08, 0.07, d);
++  col = mix(col, vec3(1.0, 0.95, 0.7), sun);
++
+   gl_FragColor = vec4(col, 1.0);
+ }
+```
+
 # 2.5 上下で塗り分ける：`step`
 
 最後に海です．「画面の下 40% は海」にしたいので，`step` を使います．
@@ -120,7 +158,23 @@ col = mix(col, sea, isSea);
 
 `mix(col, sea, 0.0)` は `col` のまま，`mix(col, sea, 1.0)` は `sea` になるので，`if` を使わずに塗り分けができました．この **「0〜1 のマスクを作って `mix` で重ねる」** という書き方は，この本でこれから何十回も出てきます．
 
+太陽の後ろに，海を追加します．
+
+```diff glsl
+   col = mix(col, vec3(1.0, 0.95, 0.7), sun);
+ 
++  // 海（画面の下 40%）
++  vec3 sea = mix(vec3(0.0, 0.10, 0.25), vec3(0.1, 0.4, 0.6), uv.y * 2.0);
++  float isSea = step(uv.y, 0.4);
++  col = mix(col, sea, isSea);
++
+   gl_FragColor = vec4(col, 1.0);
+ }
+```
+
 # 2.6 完成コード
+
+ここまでの変更をすべて反映した `frag` の中身です．
 
 ```glsl
 precision highp float;
@@ -132,8 +186,8 @@ void main() {
   float aspect = uResolution.x / uResolution.y;
 
   // 空のグラデーション
-  vec3 skyBottom = vec3(0.85, 0.92, 1.0);
-  vec3 skyTop = vec3(0.10, 0.35, 0.75);
+  vec3 skyBottom = vec3(0.85, 0.92, 1.0); // 地平線付近：白っぽい水色
+  vec3 skyTop = vec3(0.10, 0.35, 0.75);   // 上空：濃い青
   vec3 col = mix(skyBottom, skyTop, uv.y);
 
   // 太陽（円）
@@ -143,7 +197,7 @@ void main() {
   float sun = smoothstep(0.08, 0.07, d);
   col = mix(col, vec3(1.0, 0.95, 0.7), sun);
 
-  // 海（画面の下半分）
+  // 海（画面の下 40%）
   vec3 sea = mix(vec3(0.0, 0.10, 0.25), vec3(0.1, 0.4, 0.6), uv.y * 2.0);
   float isSea = step(uv.y, 0.4);
   col = mix(col, sea, isSea);
@@ -153,10 +207,6 @@ void main() {
 ```
 
 ![空と海と太陽](/images/books/p5js-glsl-ocean/03_scene.png)
-
-:::message
-`sketch.js` の `frag` の中身（バッククォートの間）をこのコードに置き換えてください．JavaScript 部分はステップ1のままで OK です．
-:::
 
 # やってみよう
 
