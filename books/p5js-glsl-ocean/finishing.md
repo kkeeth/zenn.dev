@@ -169,12 +169,102 @@ function mouseDragged() {
 
 画面の四隅を少し暗くする，写真でよく使われる効果です．`q.x * (1.0 - q.x)` は「画面の端で 0，真ん中で最大」になる値なので，それを縦横で掛け合わせると「中央が明るく，四隅が暗い」マスクになります．視線が自然に中央に集まり，ぐっと「作品」っぽくなります．
 
-# 10.4 完成版の全コード
+# 10.4 シェーダーをファイルに分ける
 
-最後に，JavaScript も含めた `sketch.js` の全体です．これをまるごとコピーすれば動きます．
+ここまでは，シェーダーを `sketch.js` の中に文字列として書いてきました．手軽ですが，コードが長くなってくると不便な点もあります．
 
-```js
-const vert = `
+* 文字列の中なので，エディタが GLSL として色分けしてくれない
+* エラーの行番号が「`frag` 文字列の中での行番号」になり，探しにくい（1.4 参照）
+* JavaScript と GLSL が1つのファイルに混ざって読みにくい
+
+実際の作品づくりでは，**頂点シェーダーとフラグメントシェーダーをそれぞれ別のファイルにして読み込む** のが一般的です．最後にこの形に整理しましょう．
+
+## ファイルを作る
+
+p5.js Web Editor の左側の「Sketch Files」の横にある「＋」から「Create file」を選び，次の2つのファイルを作ります．
+
+* `ocean.vert`：頂点シェーダー．`` const vert = `...`; `` のバッククォートの間をそのまま移します
+* `ocean.frag`：フラグメントシェーダー．`` const frag = `...`; `` のバッククォートの間をそのまま移します
+
+移したら，`sketch.js` からは `vert` と `frag` の2つの定数を削除します．ファイルに移すので，バッククォートはもう要りません．
+
+## `loadShader` で読み込む
+
+`sketch.js` では，`createShader` の代わりに `loadShader` でファイルから読み込みます．
+
+```diff js:sketch.js
+ let myShader;
+ let look = { yaw: 0.0, pitch: -0.08 };
+ 
++function preload() {
++  myShader = loadShader('ocean.vert', 'ocean.frag');
++}
++
+ function setup() {
+   createCanvas(windowWidth, windowHeight, WEBGL);
+   pixelDensity(1);
+   noStroke();
+-  myShader = createShader(vert, frag);
+ }
+```
+
+* `preload()`：`setup()` より前に呼ばれる，ファイルの読み込み専用の関数です．ここで読み込んでおくと，`setup()` が始まるときには読み込みが終わっています
+* `loadShader(頂点シェーダーのファイル, フラグメントシェーダーのファイル)`：2つのファイルを読み込んでシェーダーを作ります．`createShader` のファイル版です
+
+`draw()` から下は何も変わりません．
+
+:::message
+`preload()` は p5.js 1.x の書き方です．p5.js 2.x では `preload()` がなくなり，`async function setup()` の中で `myShader = await loadShader(...)` と書きます．この本は 1.11 系で動作確認しています．
+:::
+
+:::message alert
+自分のパソコンで HTML ファイルを直接ブラウザで開く（`file://` で開く）と，セキュリティの制限でシェーダーファイルが読み込めません．p5.js Web Editor ならそのまま動きます．手元で動かすときは，VS Code の Live Server などでローカルサーバーを立てて開いてください．
+:::
+
+# 10.5 完成版の全コード
+
+最後に，3つのファイルの全体です．これをそれぞれのファイルにまるごとコピーすれば動きます．
+
+```js:sketch.js
+let myShader;
+let look = { yaw: 0.0, pitch: -0.08 };
+
+function preload() {
+  myShader = loadShader('ocean.vert', 'ocean.frag');
+}
+
+function setup() {
+  createCanvas(windowWidth, windowHeight, WEBGL);
+  pixelDensity(1);
+  noStroke();
+}
+
+function draw() {
+  shader(myShader);
+  myShader.setUniform('uResolution', [width, height]);
+  myShader.setUniform('uTime', millis() / 1000);
+  myShader.setUniform('uLook', [look.yaw, look.pitch]);
+  plane(width, height);
+}
+
+function mouseDragged() {
+  look.yaw += movedX * 0.005;
+  look.pitch = constrain(look.pitch - movedY * 0.005, -0.6, 0.4);
+}
+
+function keyPressed() {
+  // s キーで 5 秒間の GIF を保存
+  if (key === 's') {
+    saveGif('ocean', 5);
+  }
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+}
+```
+
+```glsl:ocean.vert
 attribute vec3 aPosition;
 uniform mat4 uProjectionMatrix;
 uniform mat4 uModelViewMatrix;
@@ -182,9 +272,9 @@ uniform mat4 uModelViewMatrix;
 void main() {
   gl_Position = uProjectionMatrix * uModelViewMatrix * vec4(aPosition, 1.0);
 }
-`;
+```
 
-const frag = `
+```glsl:ocean.frag
 precision highp float;
 
 uniform vec2 uResolution;
@@ -334,44 +424,9 @@ void main() {
 
   gl_FragColor = vec4(col, 1.0);
 }
-`;
-
-let myShader;
-let look = { yaw: 0.0, pitch: -0.08 };
-
-function setup() {
-  createCanvas(windowWidth, windowHeight, WEBGL);
-  pixelDensity(1);
-  noStroke();
-  myShader = createShader(vert, frag);
-}
-
-function draw() {
-  shader(myShader);
-  myShader.setUniform('uResolution', [width, height]);
-  myShader.setUniform('uTime', millis() / 1000);
-  myShader.setUniform('uLook', [look.yaw, look.pitch]);
-  plane(width, height);
-}
-
-function mouseDragged() {
-  look.yaw += movedX * 0.005;
-  look.pitch = constrain(look.pitch - movedY * 0.005, -0.6, 0.4);
-}
-
-function keyPressed() {
-  // s キーで 5 秒間の GIF を保存
-  if (key === 's') {
-    saveGif('ocean', 5);
-  }
-}
-
-function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
-}
 ```
 
-# 10.5 重いときは
+# 10.6 重いときは
 
 3D の海は，1ピクセルあたり `oceanHeight` を 80 回以上呼び出していて，かなり重い処理です．古いパソコンやスマホでカクカクする場合は，次を試してください．
 
@@ -383,7 +438,7 @@ function windowResized() {
 
 シェーダーの重さは **「ピクセル数 × 1ピクセルあたりの計算量」** で決まります．フルHD（約200万ピクセル）で毎秒60回なら，1秒に1億回以上 `main()` が呼ばれているわけです．GPU ってすごいですね．
 
-# 10.6 作品をシェアする
+# 10.7 作品をシェアする
 
 * **p5.js Web Editor**：ログインして保存すると，「Share」から URL で共有できます
 * **OpenProcessing**：p5.js の作品投稿サイト．他の人の作品のコードも読めるので，勉強にもなります
@@ -397,5 +452,6 @@ SNS に投稿するときは，ハッシュタグ `#p5js` や `#GLSL` をつけ�
 * 空の色を変えると，反射と霧を通して海の色も自動で変わる
 * トーンマッピングで光の飛びを抑え，ビネットで作品らしく
 * 重いときはピクセル数・探索回数・波の数を減らす
+* シェーダーは別ファイルに分けて，`loadShader` で読み込む
 
 これで，この本で作る海は完成です．本当におつかれさまでした！🎉
