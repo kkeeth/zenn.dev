@@ -7,9 +7,9 @@ free: true
 
 この本では，p5.js と GLSL シェーダーを使って **「海」** を描きます．最終的には，こんな絵がリアルタイムに動くところまで作ります🌊
 
-![完成イメージ（青空バージョン）](/images/books/p5js-glsl-ocean/10_ocean3d.png)
+![完成イメージ（青空バージョン）](/images/books/p5js-glsl-ocean/00_goal_ocean3d.gif)
 
-![完成イメージ（夕焼けバージョン）](/images/books/p5js-glsl-ocean/11_sunset.png)
+![完成イメージ（夕焼けバージョン）](/images/books/p5js-glsl-ocean/00_goal_sunset.gif)
 
 波がうねり，太陽の光が水面できらめき，遠くの海は空気にかすんでいく…．これを **画像も 3D モデルも使わず，100 行ちょっとのプログラムだけで** 描きます．
 
