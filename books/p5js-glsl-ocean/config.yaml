@@ -13,7 +13,7 @@ summary: |-
   ベクトルや三角関数は「使いながら覚える」スタイルなので，高校数学をすっかり忘れてしまった人でも大丈夫です🌊
 
 topics: ["p5js", "GLSL", "シェーダー", "creativecoding", "入門書"]
-published: false
+published: true
 price: 500
 chapters:
   - introduction
