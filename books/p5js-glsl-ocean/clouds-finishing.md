@@ -10,7 +10,7 @@ title: "ステップ17: 作品に仕上げる ─ 操作と軽量化"
 * **カメラの揺れ** で飛行感を出す
 * **小さく描いて引き伸ばす** 軽量化と，画面いっぱいの表示
 
-![完成した雲海](/images/books/p5js-glsl-ocean/00_goal_clouds.jpg)
+![完成した雲海](/images/books/p5js-glsl-ocean/00_goal_clouds.gif)
 
 # 17.1 小さく描いて，引き伸ばす
 

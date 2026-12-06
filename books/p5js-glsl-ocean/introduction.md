@@ -7,9 +7,7 @@ free: true
 
 この本では，p5.js と GLSL シェーダーを使って **「海」** を描きます．最終的には，こんな絵がリアルタイムに動くところまで作ります🌊
 
-![完成イメージ（青空バージョン）](/images/books/p5js-glsl-ocean/00_goal_ocean3d.gif)
-
-![完成イメージ（夕焼けバージョン）](/images/books/p5js-glsl-ocean/00_goal_sunset.gif)
+![完成イメージ](/images/books/p5js-glsl-ocean/00_goal_sunset.gif)
 
 波がうねり，太陽の光が水面できらめき，遠くの海は空気にかすんでいく…．これを **画像も 3D モデルも使わず，100 行ちょっとのプログラムだけで** 描きます．
 
@@ -19,7 +17,7 @@ free: true
 
 そして第3部では，海の上空へ飛び出して，**朝焼けから月夜まで移ろう雲海** を描きます．雲を「面」ではなく「体積」として描く，一歩進んだテクニックに挑戦します☁️
 
-![雲海](/images/books/p5js-glsl-ocean/00_goal_clouds.jpg)
+![雲海](/images/books/p5js-glsl-ocean/00_goal_clouds.gif)
 
 # 対象読者
 
