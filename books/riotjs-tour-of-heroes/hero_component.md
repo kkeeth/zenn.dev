@@ -12,9 +12,9 @@ title: 'Chapter2 ヒーローコンポーネント'
 
 ## ベースコンポーネントの作成
 
-まずは，アプリケーションのコアとなるベースコンポーネントを作成します．`app.riot` というファイルを作成し，以下を追記してください．
+まずは，アプリケーションのコアとなるベースコンポーネントを作成します．テンプレートで作成された `src/app.riot` にはルーティングの仕組みが組み込まれていますが，ルーティングは Chapter6 で改めて実装しますので，一旦中身を以下で丸っと書き換えてください．
 
-```html
+```html:src/app.riot
 <app>
   <div class="container">
     <h1>{ props.title }</h1>
@@ -22,62 +22,42 @@ title: 'Chapter2 ヒーローコンポーネント'
 </app>
 ```
 
-続いて，`index.html` を以下のように修正します．
-
-```diff
-  <body>
--   <div class="container">
--     <div class="row">
--       <main class="column column-60">
--         <h1>Hello that's my first Riot.js App</h1>
--
--         <div
--           is="my-component"
--           data-riot-component
--           message="Hello There"
--         ></div>
--       </main>
--       <aside is="sidebar" data-riot-component class="column"></aside>
--     </div>
--   </div>
-+   <div id="root"></div>
-  </body>
-```
-
-さらに，`index.js` ファイルを以下のように変更します．
+続いて，`src/index.js` ファイルを以下のように変更します．
 
 ```diff
   import "@/style.css";
   import "@riotjs/hot-reload";
-- import { mount } from "riot";
+  import { component } from "riot";
+  import App from "@/app.riot";
 - import registerGlobalComponents from "@/register-global-components.js";
-+ import { component } from "riot";
-+ import App from "@/app.riot";
-
+-
 - // register
 - registerGlobalComponents();
--
-- // mount all the global components found in this page
-- mount("[data-riot-component]");
-+ // mount the root tag
+
+  // mount the root tag
+- component(App)(document.getElementById("root"));
 + component(App)(document.getElementById("root"), {
-+   title: "Tour of Heroes with Riot"
++   title: "Tour of Heroes with Riot",
 + });
 ```
 
-ボイラープレートでは `register-global-components.js` で `src/components/global/` 配下のコンポーネントを **グローバルに登録** し，`index.html` に書いた `data-riot-component` 属性を持つ要素にマウントしていました．本書では，ルートの `app` コンポーネントだけを `#root` にマウントし，その他のコンポーネントは使う側で `import` して登録する方針にしますので，これらの処理は削除しています．
+`component(App)` の第 2 引数に渡したオブジェクトは，`app` コンポーネントの `props` として受け取れます．上記の `app.riot` で `{ props.title }` と書いているのはこのためです．
 
-## 不要なコンポーネントの削除
+また，ボイラープレートでは `register-global-components.js` で `src/components/global/` 配下のコンポーネントを **グローバルに登録** していました．本書では，コンポーネントは使う側で `import` して登録する方針にしますので，この処理は削除しています．
+
+## 不要なファイルの削除
 
 次に，ボイラープレートで追加された不要なコンポーネントやファイルがあるため，削除します．今回は
 
 - `src/components/global/` ディレクトリ（`my-component`，`sidebar` コンポーネント）
-- `src/components/includes/` ディレクトリ（`user` コンポーネント）
+- `src/components/includes/` ディレクトリ（`loader`，`user` コンポーネント）
+- `src/pages/` ディレクトリ（`home`，`about`，`not-found` コンポーネント）
+- `src/pages.js` ファイル
 - `src/register-global-components.js` ファイル
 
-以上 3 つが対象です．`src/components/` 配下のディレクトリは丸っと削除しちゃいましょう 💁
+以上が対象です．`src/components/` 配下のディレクトリは丸っと削除しちゃいましょう 💁
 
-以上でお掃除も完了し，準備は完了です！
+ここまでできますと，画面には「Tour of Heroes with Riot」というタイトルだけが表示されているはずです．以上でお掃除も完了し，準備は完了です！
 
 # heroes コンポーネントを作成する
 

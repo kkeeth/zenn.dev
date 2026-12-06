@@ -21,37 +21,32 @@ riot には HTTP クライアントは備わっていませんので，ブラウ
 以下のコマンドで `json-server` をインストールしてください．
 
 ```bash
-npm install -D json-server
+npm install -D json-server@0.17.4
 ```
 
 :::message
-執筆時点（2026 年 12 月）で `npm install json-server` を実行すると，`v1.0.0-beta.x` 系がインストールされます．`v1` 系は Node.js `v22.12.0` 以上が必要です．
+執筆時点（2026 年 12 月）で，バージョンを指定せずに `npm install json-server` を実行すると，ベータ版の `v1.0.0-beta.x` 系がインストールされます．`v1` 系では `id` が文字列として扱われ，`POST` で追加したデータの `id` も `"PakLOV0FY5A"` のようなランダムな文字列になります．
 
-また `v1` 系には，
-
-- `id` は **文字列** として扱われる
-- `POST` で追加したデータの `id` は `"PakLOV0FY5A"` のようなランダムな文字列になる
-
-という特徴があります．本章のコードはこの挙動を前提にしています．
+本書では Angular のチュートリアルと同じように **`id` を連番の数値** で扱いたいため，安定版の `v0.17.4` をバージョン指定でインストールしています．本章のコードはこのバージョンの挙動を前提にしています．
 :::
 
 ## データの用意
 
-続いて，サーバーが返すデータを用意します．プロジェクトのルート（`package.json` と同じ階層）に `db.json` というファイルを作成し，以下を記述してください．中身は `mock-heroes.js` と同じヒーローたちですが，前述の通り `id` は文字列にしています．
+続いて，サーバーが返すデータを用意します．プロジェクトのルート（`package.json` と同じ階層）に `db.json` というファイルを作成し，以下を記述してください．中身は `mock-heroes.js` と同じヒーローたちです．
 
 ```json:db.json
 {
   "heroes": [
-    { "id": "11", "name": "Dr Nice" },
-    { "id": "12", "name": "Narco" },
-    { "id": "13", "name": "Bombasto" },
-    { "id": "14", "name": "Celeritas" },
-    { "id": "15", "name": "Magneta" },
-    { "id": "16", "name": "RubberMan" },
-    { "id": "17", "name": "Dynama" },
-    { "id": "18", "name": "Dr IQ" },
-    { "id": "19", "name": "Magma" },
-    { "id": "20", "name": "Tornado" }
+    { "id": 11, "name": "Dr Nice" },
+    { "id": 12, "name": "Narco" },
+    { "id": 13, "name": "Bombasto" },
+    { "id": 14, "name": "Celeritas" },
+    { "id": 15, "name": "Magneta" },
+    { "id": 16, "name": "RubberMan" },
+    { "id": 17, "name": "Dynama" },
+    { "id": 18, "name": "Dr IQ" },
+    { "id": 19, "name": "Magma" },
+    { "id": 20, "name": "Tornado" }
   ]
 }
 ```
@@ -60,14 +55,16 @@ npm install -D json-server
 
 ## サーバーの起動
 
-`package.json` の `scripts` に，サーバー起動用のコマンドを追加します．アプリケーションの開発サーバーが `3000` 番ポートを使っているので，`json-server` は `3001` 番ポートで起動します．
+`package.json` の `scripts` に，サーバー起動用のコマンドを追加します．`json-server` はデフォルトで `3000` 番ポートで起動します（アプリケーションの開発サーバーは Vite の `5173` 番ポートなので，ぶつかりません）．`--watch` オプションを付けると，`db.json` を直接編集したときにも変更が反映されるようになります．
 
 ```diff
    "scripts": {
-     ...(省略)
-     "start": "webpack serve --mode development --hot --port 3000",
-+    "server": "json-server db.json --port 3001",
-     "test": "..."
+     "build": "vite build",
+     "prepublishOnly": "npm test",
+     "start": "vite",
+-    "test": "vitest"
++    "test": "vitest",
++    "server": "json-server --watch db.json"
    },
 ```
 
@@ -80,20 +77,19 @@ npm run server
 以下のように表示されれば起動成功です．
 
 ```bash
-JSON Server started on PORT :3001
-Press CTRL-C to stop
-Watching db.json...
+  \{^_^}/ hi!
 
-( ˶ˆ ᗜ ˆ˵ )
+  Loading db.json
+  Done
 
-Index:
-http://localhost:3001/
+  Resources
+  http://localhost:3000/heroes
 
-Static files:
-Serving ./public directory if it exists
+  Home
+  http://localhost:3000
 
-Endpoints:
-http://localhost:3001/heroes
+  Type s + enter at any time to create a snapshot of the database
+  Watching...
 ```
 
 これだけで，以下のような REST API が使えるようになります．とてもお手軽ですね！
@@ -102,7 +98,7 @@ http://localhost:3001/heroes
 | --- | --- | --- |
 | `GET` | `/heroes` | ヒーローの一覧を取得 |
 | `GET` | `/heroes/:id` | 指定した ID のヒーローを取得 |
-| `GET` | `/heroes?name:contains=xxx` | 名前に `xxx` を含むヒーローを取得（大文字・小文字は区別しない） |
+| `GET` | `/heroes?name_like=xxx` | 名前が `xxx`（正規表現）にマッチするヒーローを取得（大文字・小文字は区別しない） |
 | `POST` | `/heroes` | ヒーローを追加 |
 | `PUT` | `/heroes/:id` | 指定した ID のヒーローを更新 |
 | `DELETE` | `/heroes/:id` | 指定した ID のヒーローを削除 |
@@ -110,9 +106,9 @@ http://localhost:3001/heroes
 試しに `curl` で叩いてみましょう．
 
 ```bash
-curl http://localhost:3001/heroes/13
+curl http://localhost:3000/heroes/13
 {
-  "id": "13",
+  "id": 13,
   "name": "Bombasto"
 }
 ```
@@ -122,7 +118,7 @@ curl http://localhost:3001/heroes/13
 :::
 
 :::message
-`json-server` はデフォルトで CORS を許可するレスポンスヘッダ（`Access-Control-Allow-Origin: *`）を返すため，`localhost:3000` のアプリケーションから `localhost:3001` の API をそのまま呼び出せます．
+`json-server` はデフォルトで CORS を許可するレスポンスヘッダ（`Access-Control-Allow-Origin`）を返すため，`localhost:5173` のアプリケーションから `localhost:3000` の API をそのまま呼び出せます．
 :::
 
 # HTTP でヒーローを取得する
@@ -140,7 +136,7 @@ curl http://localhost:3001/heroes/13
   import observable from '@riotjs/observable';
   import messageService from '@services/message.service';
 
-+ const heroesUrl = 'http://localhost:3001/heroes';
++ const heroesUrl = 'http://localhost:3000/heroes';
 +
 + /**
 +  * fetch のラッパー．HTTP エラーも例外として扱う
@@ -269,7 +265,7 @@ Angular のチュートリアルにならい，メッセージを記録する `l
      }
 ```
 
-ここまでできましたら，ブラウザを確認してみてください．今まで通りヒーローが表示されていれば，サーバーからのデータ取得は成功です！ブラウザの開発者ツールの「ネットワーク」タブを見ると，`http://localhost:3001/heroes` へリクエストが飛んでいることが確認できます．
+ここまでできましたら，ブラウザを確認してみてください．今まで通りヒーローが表示されていれば，サーバーからのデータ取得は成功です！ブラウザの開発者ツールの「ネットワーク」タブを見ると，`http://localhost:3000/heroes` へリクエストが飛んでいることが確認できます．
 
 ![サーバーから取得したヒーロー一覧](/images/books/riotjs_toh/07_fetched_heroes.png)
 
@@ -308,7 +304,7 @@ HeroService: getHeroes failed: Failed to fetch
     },
 ```
 
-`hero-detail.riot` も，`heroes.riot` と同様に `this.update()` の呼び出しと監視の解除を追加します．また `json-server` の `id` は文字列ですので，`Number()` による変換も不要になります．
+`hero-detail.riot` も，`heroes.riot` と同様に `this.update()` の呼び出しと監視の解除を追加します．
 
 ```diff
      export default {
@@ -318,9 +314,8 @@ HeroService: getHeroes failed: Failed to fetch
 -          this.selectedHero = hero;
 -        })
 -
--        heroService.getHero(Number(props.id));
 +        heroService.on('getHero', this.handleGetHero);
-+        heroService.getHero(props.id);
+         heroService.getHero(Number(props.id));
 +      },
 +      onBeforeUnmount() {
 +        heroService.off('getHero', this.handleGetHero);
@@ -331,7 +326,7 @@ HeroService: getHeroes failed: Failed to fetch
        },
 ```
 
-ブラウザで任意のヒーローをクリックし，詳細が表示されれば OK です．また，存在しない ID（例：http://localhost:3000/hero-detail/999 ）にアクセスすると，`json-server` が `404` を返すため，メッセージに以下が表示されます．
+ブラウザで任意のヒーローをクリックし，詳細が表示されれば OK です．また，存在しない ID（例：http://localhost:5173/hero-detail/999 ）にアクセスすると，`json-server` が `404` を返すため，メッセージに以下が表示されます．
 
 ```
 HeroService: getHero id=999 failed: 404 Not Found
@@ -402,7 +397,7 @@ Chapter6 までは，`getHero` が返していたのはモックデータの配�
 
 ## `addHero` メソッドの追加
 
-`hero.service.js` に，ヒーローを追加する `addHero` メソッドを追加します．`POST` メソッドで送信すると，`json-server` が `id` を採番した新しいヒーローを返してくれるので，それをそのまま戻り値として返します．
+`hero.service.js` に，ヒーローを追加する `addHero` メソッドを追加します．`POST` メソッドで送信すると，`json-server` が `id` を採番（既存の最大値 + 1）した新しいヒーローを返してくれるので，それをそのまま戻り値として返します．
 
 ```diff
 +   /** POST: サーバーに新しいヒーローを登録する */
@@ -559,7 +554,7 @@ Chapter3 では，`onclick={ handleSelect(hero) }` のように書くと初回�
    </style>
 ```
 
-ここまでできましたら，ヒーローを追加・削除してみましょう．以下は「Riot Man」を追加した状態です．前述の通り，`json-server` の `v1` 系では追加したヒーローの `id` はランダムな文字列になります．
+ここまでできましたら，ヒーローを追加・削除してみましょう．以下は「Riot Man」を追加した状態です．`id` には連番の `21` が採番されていますね．
 
 ![ヒーローの追加と削除](/images/books/riotjs_toh/07_add_delete_heroes.png)
 
@@ -569,7 +564,7 @@ Chapter3 では，`onclick={ handleSelect(hero) }` のように書くと初回�
 
 ## `searchHeroes` メソッドの追加
 
-まずは `hero.service.js` に，検索用の `searchHeroes` メソッドを追加します．`json-server` の `name:contains=` というクエリパラメータを使うと，名前に指定した文字列を含むヒーローを取得できます．
+まずは `hero.service.js` に，検索用の `searchHeroes` メソッドを追加します．`json-server` の `name_like=` というクエリパラメータを使うと，名前が指定した正規表現にマッチするヒーロー（つまり，指定した文字列を含むヒーロー）を取得できます．
 
 ```diff
 +   /** 検索語を含む名前のヒーローを取得する */
@@ -581,7 +576,7 @@ Chapter3 では，`onclick={ handleSelect(hero) }` のように書くと初回�
 +     }
 +     try {
 +       const heroes = await request(
-+         `${heroesUrl}?name:contains=${encodeURIComponent(term)}`,
++         `${heroesUrl}?name_like=${encodeURIComponent(RegExp.escape(term))}`,
 +         { signal },
 +       );
 +       heroes.length
@@ -596,6 +591,8 @@ Chapter3 では，`onclick={ handleSelect(hero) }` のように書くと初回�
 +     }
 +   },
 ```
+
+`name_like` の値は正規表現として扱われるため，そのままだと `[` などの記号を入力したときにサーバー側でエラーになってしまいます．そこで [`RegExp.escape()`](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/RegExp/escape) で正規表現の特殊文字をエスケープしてから，さらに `encodeURIComponent()` で URL に埋め込める形に変換しています．
 
 第 2 引数の `signal` は，後述する `AbortController` でリクエストを中断するためのものです．中断されたリクエストは `AbortError` という例外になるので，これはエラーとして扱わずに無視しています．
 
@@ -784,7 +781,7 @@ Chapter3 では，`onclick={ handleSelect(hero) }` のように書くと初回�
 import observable from '@riotjs/observable';
 import messageService from '@services/message.service';
 
-const heroesUrl = 'http://localhost:3001/heroes';
+const heroesUrl = 'http://localhost:3000/heroes';
 
 /**
  * fetch のラッパー．HTTP エラーも例外として扱う
@@ -835,7 +832,7 @@ const heroService = {
     }
     try {
       const heroes = await request(
-        `${heroesUrl}?name:contains=${encodeURIComponent(term)}`,
+        `${heroesUrl}?name_like=${encodeURIComponent(RegExp.escape(term))}`,
         { signal },
       );
       heroes.length

@@ -10,8 +10,12 @@ title: '発展コンテンツ'
 
 https://zenn.dev/kkeeth/articles/riotjs-unittest-with-vitest
 
-## ② Vite を用いた開発環境
+:::message
+本書で利用している「SPA (Vite) Project Template」には，テスティングフレームワークの [Vitest](https://vitest.dev/) と `vitest.config.js` がはじめから含まれています．そのため，上記の記事の「Goodbye `Mocha`」「`Vitest` の導入」の手順は不要で，テストを書くところから進めていただければ OK です．
+:::
 
-この本ではバンドラに `webpack` を用いてきましたが，昨今世界中で人気のバンドラ [Vite](https://ja.vite.dev/) を用いて開発環境を作り直します 💁
+## ② webpack から Vite への移行
+
+本書は現在 [Vite](https://ja.vite.dev/) を用いた開発環境で進めていますが，以前の版ではバンドラに `webpack` を用いていました．既存の webpack の環境を Vite に移行したい方は，以下の記事をご参照ください 💁
 
 https://zenn.dev/kkeeth/articles/riotjs-with-vite

@@ -16,23 +16,15 @@ title: 'Chapter6 ナビゲーションの追加'
 
 ## `@riotjs/route` の導入とルーティングの設定
 
-これを実現するためには，ルーティングの機構を導入する必要があります．riot では `@riotjs/route` というコアライブラリが有りますので，こちらをインストールします．
+これを実現するためには，ルーティングの機構を導入する必要があります．riot では `@riotjs/route` というコアライブラリが有りますので，こちらを利用します．
+
+Chapter1 で利用した「SPA (Vite) Project Template」には `@riotjs/route` が始めから含まれていますので，追加のインストールは不要です．念のため `package.json` の `dependencies` に `@riotjs/route` があることを確認しておきましょう．もし含まれていない場合は，以下のコマンドでインストールしてください．
 
 ```bash
-npm install -S @riotjs/route
+npm install @riotjs/route
 ```
 
-:::message
-`riot/create-riot` のバージョンや，開発環境の作り方によっては始めからインストールされている可能性があります．`package.json` の中をご確認いただくか，
-
-```bash
-npm ls --depth=0
-```
-
-コマンドから `@riotjs/route` がないかご確認ください．
-:::
-
-インストールできましたら，実際に `app.riot` に組み込んでいきましょう 🙋‍♂
+確認できましたら，実際に `app.riot` に組み込んでいきましょう 🙋‍♂
 
 ```diff
   <div class="container">
@@ -91,33 +83,13 @@ npm ls --depth=0
 
 ## 直接アクセス・リロードへの対応
 
-ここで，`/heroes` を表示した状態でブラウザをリロードしてみてください．`Cannot GET /heroes` と表示されてしまうと思います．
+ここで，`/heroes` を表示した状態でブラウザをリロードしてみてください．問題なくヒーローの一覧が表示されると思います．
 
-`@riotjs/route` は History API を使ってブラウザの URL を書き換えているだけなので，`/heroes` に直接アクセスすると，開発サーバーは `/heroes` というファイルを探しに行ってしまいます．そこで，存在しないパスへのアクセスにはすべて `index.html` を返すように，`webpack.config.js` を変更します．
+`@riotjs/route` は History API を使ってブラウザの URL を書き換えているだけなので，本来は `/heroes` に直接アクセスすると，開発サーバーは `/heroes` というファイルを探しに行ってしまいます．しかし Vite の開発サーバーは，デフォルトで存在しないパスへのアクセスに対して `index.html` を返してくれる（SPA フォールバック）ため，特に設定は不要です 💁
 
-```diff
-   output: {
-     path: path.resolve("./dist"),
-     filename: "[name].bundle.js",
-+    publicPath: "/",
-     clean: true,
-   },
-
-// （中略）
-
-   devServer: {
-     hot: true,
-     open: true,
--    historyApiFallback: {
--      index: "index.html",
--    },
-+    historyApiFallback: true,
-   },
-```
-
-`historyApiFallback: true` で，存在しないパスへのアクセスに対して `index.html` を返すようになります．また `publicPath: "/"` を指定しないと，後ほど実装する `/hero-detail/13` のような階層のある URL に直接アクセスした際に，JavaScript や CSS のファイルを `/hero-detail/app.bundle.js` のような相対パスで読み込もうとして失敗してしまうため，あわせて指定しています．
-
-`webpack.config.js` を変更したら，`npm run start` を一度止めて再起動してください．`/heroes` でリロードしても，ヒーローの一覧が表示されるようになっていれば OK です 👌
+:::message
+ビルドした成果物（`npm run build` で出力される `dist` ディレクトリ）を Web サーバーにデプロイする場合は，そのサーバー側で同様のフォールバックの設定が必要になりますのでご注意ください．
+:::
 
 ## ダッシュボードビュー（`dashboard`） を追加
 
@@ -771,7 +743,7 @@ export default [
        },
 ```
 
-ちょっといきなり見慣れないコードがたくさん出てきましたが，こちらは別のテンプレート [SPA (Webpack)](https://github.com/riot/webpack-spa-template/blob/c7ba166986d8d800d5836db574e884bf9efda03e/src/app.riot#L59-L72) から拝借しました．
+ちょっといきなり見慣れないコードがたくさん出てきましたが，こちらは Chapter1 で利用したテンプレート [SPA (Vite)](https://github.com/riot/vite-spa-template/blob/main/src/app.riot) の `app.riot` に書かれていたコードを拝借しました．
 
 要するに，**ルーティングのイベントが発火したのを検知し，そのパスを取得．`pages` 配列から一致するものを探す** という処理をしています．
 
@@ -790,7 +762,7 @@ export default [
 
 ## Not Found（404） ページを表示
 
-http://localhost:3000/hoge という URL にアクセスすると，どのルートにも一致しないため，ナビゲーションとメッセージ以外は何も表示されないと思います．一般的には存在しないパスにアクセスした場合は，Not Found（404）というページを表示しますので，ここでも `not-found` というコンポーネントを用意し，表示させましょう．
+http://localhost:5173/hoge という URL にアクセスすると，どのルートにも一致しないため，ナビゲーションとメッセージ以外は何も表示されないと思います．一般的には存在しないパスにアクセスした場合は，Not Found（404）というページを表示しますので，ここでも `not-found` というコンポーネントを用意し，表示させましょう．
 
 - `src/components/not-found/` ディレクトリ
 - `src/components/not-found/not-found.riot` ファイル
