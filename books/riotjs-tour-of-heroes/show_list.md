@@ -39,7 +39,7 @@ export const HEROES = [
 
 ## ヒーローを表示する
 
-では上記で作成したモックデータを読み込みます．`src/components/heroes.riot` ファイルに以下を追記してください．
+では上記で作成したモックデータを読み込みます．`src/components/heroes/heroes.riot` ファイルに以下を追記してください．
 
 ```diff
    <script>
@@ -191,7 +191,7 @@ export const HEROES = [
      </li>
    </ul>
 
-...（中断）
+...（中略）
 
        handleInput(e) {
          this.hero.name = e.target.value;
@@ -216,7 +216,7 @@ export const HEROES = [
 これを riot でも同様なコードを書いたとします．
 
 ```html
-<button type="button" onclick="{" handleSelect(hero) }></button>
+<button type="button" onclick={ handleSelect(hero) }></button>
 ```
 
 **これを実行するとエラーになってしまいます．** Riot はイベントのバインディングに指定する関数を `hoge(fuga)` のように書いてしまうと，**初期レンダリングの際に関数を評価・実行してしまう** からです．したがって，ちょっとテクニカルにはなってしまいますが，
@@ -226,6 +226,18 @@ e.target.closest('button').data;
 ```
 
 のように，クリックイベント時のイベントオブジェクトのターゲットに最も近い `<button>` タグにアクセスし，その属性に指定されている `data` にアクセスすることで選択した `hero` を取得しています．
+
+:::message
+riot では，属性にオブジェクトや関数などのプリミティブでない値を渡すと，その値は HTML の属性としてではなく **DOM 要素のプロパティ** として保持されます．そのため `e.target.closest('button').data` でヒーローのオブジェクトをそのまま取り出せる，というわけです．
+
+また，以下のように **アロー関数で包む** 書き方もできます．
+
+```html
+<button type="button" onclick={ () => handleSelect(hero) }></button>
+```
+
+こうすると，レンダリング時に評価されるのは「関数そのもの」になるため，クリックしたときに初めて `handleSelect(hero)` が実行されます．この書き方は Chapter7 で使います 💁
+:::
 
 追記できましたら任意のヒーローをクリックしてみてください．選択したヒーローの詳細データが表示されると思います．
 
@@ -241,17 +253,17 @@ e.target.closest('button').data;
 +  <h2>{ selectedHero.name.toUpperCase() } Details</h2>
 +  <div><span>id: </span>{ selectedHero.id }</div>
    <div>
-     <label for="hero-name">name:
-       <input
-         id="hero-name"
-         type="text"
--        value={ hero.name }
-+        value={ selectedHero.name }
-         placeholder="name"
-         oninput={ handleInput }
-       />
+     <label for="hero-name">name:</label>
+     <input
+       id="hero-name"
+       type="text"
+-      value={ hero.name }
++      value={ selectedHero.name }
+       placeholder="name"
+       oninput={ handleInput }
+     />
 
-...（中断）
+...（中略）
 
      import { HEROES } from './mock-heroes';
 
@@ -287,37 +299,39 @@ e.target.closest('button').data;
 -  <h2>{ selectedHero.name.toUpperCase() } Details</h2>
 -  <div><span>id: </span>{ selectedHero.id }</div>
 -  <div>
--    <label>name:
--      <input
--        type="text"
--        value={ selectedHero.name }
--        placeholder="name"
--        oninput={ handleInput }
--      />
--    </label>
+-    <label for="hero-name">name:</label>
+-    <input
+-      id="hero-name"
+-      type="text"
+-      value={ selectedHero.name }
+-      placeholder="name"
+-      oninput={ handleInput }
+-    />
 +  <div if={ selectedHero.id }>
 +    <h2>{ selectedHero.name.toUpperCase() } Details</h2>
 +    <div><span>id: </span>{ selectedHero.id }</div>
 +    <div>
-+      <label>name:
-+        <input
-+          type="text"
-+          value={ selectedHero.name }
-+          placeholder="name"
-+          oninput={ handleInput }
-+        />
-+      </label>
++      <label for="hero-name">name:</label>
++      <input
++        id="hero-name"
++        type="text"
++        value={ selectedHero.name }
++        placeholder="name"
++        oninput={ handleInput }
++      />
 +    </div>
    </div>
 
    <script>
 ```
 
-ここまで変更できましたら再度画面を更新し，適当にヒーローを選択してみてください．選択したヒーローごとに詳細のデータが変更されると思います．また `name` のテキストボックスを変更していただくと，リストの表示も詳細のタイトルもリアルタイムで値が反映されると思います．
+ここまで変更できましたら再度画面を更新し，適当にヒーローを選択してみてください．選択したヒーローごとに詳細のデータが変更されると思います．また `name` のテキストボックスを変更していただくと，詳細のタイトルにリアルタイムで値が反映されると思います．
+
+なお，`handleSelect` では選択したヒーローの `id` と `name` を `selectedHero` に **コピー** しているため，この時点ではリスト側の名前は変わりません．リストへの反映は Chapter4 で実装します．
 
 ## 選択したヒーローの装飾
 
-本記事の最後に，選択したヒーローがリストのどれなのか分かりづらいので，少々装飾します．この実装は簡単で，`hero` 変数と `selectedHero` 変数の中身が同じであれば，`selected` という class を対象の `<li>` に付与してあげれば解決です．
+本記事の最後に，選択したヒーローがリストのどれなのか分かりづらいので，少々装飾します．この実装は簡単で，`hero` 変数と `selectedHero` 変数の `id` が同じであれば，`selected` という class を対象の `<button>` に付与してあげれば解決です．
 ※ちなみに，`selected` の CSS スタイリングはすでに実装済みです．
 
 ```diff

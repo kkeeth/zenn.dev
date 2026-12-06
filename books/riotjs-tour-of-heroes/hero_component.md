@@ -27,8 +27,6 @@ title: 'Chapter2 ヒーローコンポーネント'
 ```diff
   <body>
 -   <div class="container">
-+   <div id="root"></div>
-+   <aside is="sidebar" data-riot-component class="column"></aside>
 -     <div class="row">
 -       <main class="column column-60">
 -         <h1>Hello that's my first Riot.js App</h1>
@@ -38,10 +36,11 @@ title: 'Chapter2 ヒーローコンポーネント'
 -           data-riot-component
 -           message="Hello There"
 -         ></div>
--         <aside is="sidebar" data-riot-component class="column"></aside>
 -       </main>
+-       <aside is="sidebar" data-riot-component class="column"></aside>
 -     </div>
 -   </div>
++   <div id="root"></div>
   </body>
 ```
 
@@ -51,13 +50,13 @@ title: 'Chapter2 ヒーローコンポーネント'
   import "@/style.css";
   import "@riotjs/hot-reload";
 - import { mount } from "riot";
+- import registerGlobalComponents from "@/register-global-components.js";
 + import { component } from "riot";
 + import App from "@/app.riot";
-  import registerGlobalComponents from "@/register-global-components.js";
 
-  // register
-  registerGlobalComponents();
-
+- // register
+- registerGlobalComponents();
+-
 - // mount all the global components found in this page
 - mount("[data-riot-component]");
 + // mount the root tag
@@ -66,24 +65,17 @@ title: 'Chapter2 ヒーローコンポーネント'
 + });
 ```
 
+ボイラープレートでは `register-global-components.js` で `src/components/global/` 配下のコンポーネントを **グローバルに登録** し，`index.html` に書いた `data-riot-component` 属性を持つ要素にマウントしていました．本書では，ルートの `app` コンポーネントだけを `#root` にマウントし，その他のコンポーネントは使う側で `import` して登録する方針にしますので，これらの処理は削除しています．
+
 ## 不要なコンポーネントの削除
 
-次に，ボイラープレートで追加された不要なコンポーネントがあるため，削除します．今回は
+次に，ボイラープレートで追加された不要なコンポーネントやファイルがあるため，削除します．今回は
 
-- `src/components/global/my-component/` ディレクトリ
-- `src/components/global/sidebar/` ディレクトリ
-- `src/components/includes/user/` ディレクトリ
+- `src/components/global/` ディレクトリ（`my-component`，`sidebar` コンポーネント）
+- `src/components/includes/` ディレクトリ（`user` コンポーネント）
+- `src/register-global-components.js` ファイル
 
-以上 3 つが対象ですが，`global` という階層自体が不要になりますので，このディレクトリごと丸っと削除しちゃいましょう 💁
-
-さらに，削除したファイルを読み込んでいる箇所がいくつかありますので，`index.html` ファイルを開き，以下の記述を削除してください．
-
-```diff
-  <div class="container">
-    <div id="root"></div>
--   <aside is="sidebar" data-riot-component class="column"></aside>
-  </div>
-```
+以上 3 つが対象です．`src/components/` 配下のディレクトリは丸っと削除しちゃいましょう 💁
 
 以上でお掃除も完了し，準備は完了です！
 
@@ -123,11 +115,23 @@ title: 'Chapter2 ヒーローコンポーネント'
   </div>
 
 + <script>
-+   import Heroes from "@components//heroes/heroes.riot";
++   import Heroes from "@components/heroes/heroes.riot";
++
++   export default {
++     components: {
++       Heroes,
++     },
++   };
 + </script>
 ```
 
 ここまでできますと，画面に `Windstorm` という名前が表示されているかと思います．
+
+:::message
+riot では，`.riot` ファイルを `import` しただけではコンポーネントは使えるようになりません．上記のように，`export default` するオブジェクトの `components` プロパティに登録することで，そのコンポーネントの中で `<heroes />` のようにタグとして使えるようになります．登録するときのキーはパスカルケース（`Heroes`, `HeroDetail` など）で書くと，テンプレート上ではケバブケース（`<heroes>`, `<hero-detail>` など）で参照できます．
+
+`components` への登録を忘れると，エラーにはならずに **ただ何も表示されない** という状態になるのでご注意ください．
+:::
 
 ## ヒーローオブジェクトを表示する
 
@@ -211,4 +215,4 @@ title: 'Chapter2 ヒーローコンポーネント'
 
 ![ヒーローネームの変更動画](/images/books/riotjs_toh/02_change_hero_name.gif)
 
-以上で Chapter2「ヒーローエディタ」は完了です！何かわからないことがあれば，遠慮なくコメントしてください！
+以上で Chapter2「ヒーローコンポーネント」は完了です！何かわからないことがあれば，遠慮なくコメントしてください！

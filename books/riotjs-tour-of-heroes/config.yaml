@@ -3,7 +3,9 @@ summary: |-
 
   本書籍は，Google 社謹製の JavaScript フレームワーク Angular のチュートリアル「Tour of Heroes」 を Riot.js で通してみるものです！
 
-  https://angular.io/tutorial
+  https://v17.angular.io/tutorial/tour-of-heroes
+
+  ※「Tour of Heroes」は Angular の現行ドキュメントからは削除されたため，v17 のアーカイブサイトへのリンクとなっております．
 
   完成版のソースコードは GitHub にアップしておりますので，何かわからないことがあればこちらのコードを参考にしていただければと思いますー．
 
@@ -13,7 +15,7 @@ summary: |-
   もしドキュメント・ソースコードに不備を見つけられましたら，お気軽に桑原（https://x.com/kuwahara_jsri）までコメントいただくか，𝕏 にハッシュタグ「#riot_toh」でポストしていただけますと助かります！
 
   【参考元情報】
-  このドキュメントは Google社が開発した JavaScript フレームワーク「Angular」の公式チュートリアル『Tour of Heroes』（https://angular.jp/tutorial）をベースにしており，オリジナルのチュートリアルドキュメントは，Creative Commons Attribution 4.0 International (CC BY 4.0)ライセンスの下で提供されています（https://creativecommons.org/licenses/by/4.0/）．
+  このドキュメントは Google社が開発した JavaScript フレームワーク「Angular」の公式チュートリアル『Tour of Heroes』（https://v17.angular.io/tutorial/tour-of-heroes）をベースにしており，オリジナルのチュートリアルドキュメントは，Creative Commons Attribution 4.0 International (CC BY 4.0)ライセンスの下で提供されています（https://creativecommons.org/licenses/by/4.0/）．
   Riot.js への書き換えやその他の変更は kkeeth（Kuwahara KEETH Kiyohito） によって行われました．
 
 topics: ['riotjs', 'ToH', 'tutorial']

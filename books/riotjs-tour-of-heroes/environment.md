@@ -4,9 +4,20 @@ title: 'Chapter1 新規プロジェクトの作成'
 
 [Riot.js](https://riot.js.org/)（以下，riot）は非常にシンプルかつ軽量で入門の敷居も低く，とても書きやすいコンポーネント指向の UI ライブラリです．
 
-本シリーズは，基本的に [Angular 公式のチュートリアル「Tour of Hero」](https://angular.jp/tutorial) を riot でなぞっていく本になります．少々長いため，ここから何回かに分けてシリーズものとして書いていこうと思っていますので，riot 入門者のチュートリアルとして気長に見ていただければ幸いです 🙇
+本シリーズは，基本的に [Angular 公式のチュートリアル「Tour of Heroes」](https://v17.angular.io/tutorial/tour-of-heroes) を riot でなぞっていく本になります．少々長いため，ここから何回かに分けてシリーズものとして書いていこうと思っていますので，riot 入門者のチュートリアルとして気長に見ていただければ幸いです 🙇
 
 それではやっていきましょう！
+
+:::message
+2026 年 12 月時点で，本書は以下のバージョンで動作確認をしています．
+
+- Node.js: v22 以上
+- riot: v10.1
+- @riotjs/route: v10.0
+- webpack: v5
+
+なお「Tour of Heroes」は Angular の現行ドキュメント（angular.dev / angular.jp）からは削除されており，現在は [v17 のアーカイブサイト](https://v17.angular.io/tutorial/tour-of-heroes)（英語）で参照できます．
+:::
 
 # プロジェクトの雛形を作成
 
@@ -40,10 +51,11 @@ Is this OK? (yes) y
 # ここからが riot プロジェクトの設定
 # 前述通り，今回は Webpack 版を選択
 ? Please select a template …
-❯ Webpack Project Template
-  Parcel Project Template
+  SPA (Vite) Project Template
   Rollup Project Template
   Simple Component
+❯ Webpack Project Template
+  Parcel Project Template
   SPA (Webpack) Project Template
   Custom Template (You will need to provide a template path to your template zip file)
 
@@ -61,7 +73,7 @@ Is this OK? (yes) y
 なお，手前味噌ですが [create-riot についての記事](https://qiita.com/clown0082/items/9c908309c2031f398baf)も Qiita に書いておりますので，ご参考ください．
 
 :::message
-↑ の記事でも書いておりますが，執筆時点での最新の `create-riot` を用いたボイラープレートでは，`package.json` が圧縮（minify）されてしまいますので，`Prettier` や[外部サービス](https://one-ap-engineer.com/tools/json-formatter/) など何かしらのフォーマッターで整形することをお勧めします．
+↑ の記事でも書いておりますが，`create-riot`（執筆時点の最新は v10.1）を用いたボイラープレートでは，`package.json` が圧縮（minify）されてしまいますので，`Prettier` や[外部サービス](https://one-ap-engineer.com/tools/json-formatter/) など何かしらのフォーマッターで整形することをお勧めします．
 :::
 
 以上で雛形の作成は完了です.
@@ -78,6 +90,21 @@ pnpm install
 ```
 
 ※これ以降筆者は `npm` コマンドで統一しますので，`pnpm` 等，他のものをご利用の方は適宜読み替えてください．`lock` ファイルも同様です．
+
+## riot を最新バージョンに更新する
+
+執筆時点では，`create-riot` の Webpack テンプレートの `package.json` は riot v9 系を指定したままになっています．本書では最新の riot v10 系を使いますので，riot 関連のパッケージをまとめて更新しておきましょう．
+
+```bash
+npm install riot@latest @riotjs/route@latest @riotjs/hot-reload@latest @riotjs/lazy@latest
+npm install -D @riotjs/compiler@latest @riotjs/webpack-loader@latest @riotjs/register@latest
+```
+
+`package.json` の `riot` が `^10.x.x` になっていれば OK です．
+
+:::message
+riot v10 では，親コンポーネントで子コンポーネントのタグに書いた属性（`class` など）が，子コンポーネントのルート要素に自動では描画されなくなる，という破壊的変更が入っています．本書の範囲ではこの変更の影響を受けませんが，v9 以前のコードを移行する際はご注意ください．詳しくは [v10.0.0 のリリースノート](https://github.com/riot/riot/releases/tag/v10.0.0) をご参照ください．
+:::
 
 インストールが完了しましたら，いよいよ起動してみます．以下のコマンドを実行してください.
 
@@ -234,34 +261,43 @@ npm install -D ress
 
 ファイルの `import` を相対パスで記述することも可能ですが，ドキュメントルートや今回のように `src` フォルダをベースとしてパスを指定したい，というオーダーもあると思います．
 
-その場合，webpack の `alias` という API でいけますが，riot のボイラープレートは `"type": "module"` のため，ちょっとテクニカルですが，以下のようなハックをすると可能です．
+その場合，webpack の `resolve.alias` という設定で実現できます．riot のボイラープレートは `"type": "module"`（ES Modules）のため CommonJS の `__dirname` は使えませんが，Node.js v20.11 以降であれば代わりに `import.meta.dirname` が使えます．`webpack.config.js` を以下のように変更してください．
 
 ```diff
-  import MiniCssExtractPlugin from "mini-css-extract-plugin";
-  import webpack from "webpack";
-  import path from "node:path";
-+ import { fileURLToPath } from 'url';
-+ const __filename = fileURLToPath(import.meta.url);
-+ const __dirname = path.dirname(__filename);
-
-（中略）
-
+   devServer: {
+     hot: true,
+     open: true,
+     historyApiFallback: {
+       index: "index.html",
+     },
+   },
 +  resolve: {
 +    alias: {
-+      '@': path.resolve(__dirname, 'src'),
-+      '@components': path.resolve(__dirname, 'src/components/global'),
-+      '@services': path.resolve(__dirname, 'src/services'),
-+    }
++      "@": path.resolve(import.meta.dirname, "src"),
++      "@components": path.resolve(import.meta.dirname, "src/components"),
++      "@services": path.resolve(import.meta.dirname, "src/services"),
++    },
 +  },
    module: {
      rules: [
        {
 ```
 
+:::details Node.js v20.10 以前の場合
+`import.meta.dirname` が使えない環境では，以下のように `import.meta.url` から `__dirname` 相当の値を作ります．
+
+```js
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+```
+
+:::
+
 これにより，今後は
 
 ```js
-import hoge from '@components/hoge.riot';
+import Hoge from '@components/hoge/hoge.riot';
 ```
 
 のように書くことができますし，この書籍でも利用しますので，是非設定してください．ついでに `src/index.js` の中も変更してしまいましょう！

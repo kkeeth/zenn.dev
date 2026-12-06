@@ -28,7 +28,7 @@ title: 'Chapter5 データ取得用のサービスの作成'
 まず `mock-heroes.js` ファイルを `src/services` ディレクトリに移動させ，`hero.service.js` ファイルにて `HEROES` 配列を読み込み，コール元にレスポンスするメソッド `getHeroes()` を定義します．
 
 ```js
-import { HEROES } from '@services/heroes/mock-heroes';
+import { HEROES } from '@services/mock-heroes';
 
 export const getHeroes = () => {
   return HEROES;
@@ -45,6 +45,9 @@ export const getHeroes = () => {
     import HeroDetail from '@components/hero-detail/hero-detail.riot';
 
     export default {
+      components: {
+        HeroDetail,
+      },
       // 厳密にはこの記述はなくても問題ない
 -     heroes: HEROES,
 +     heroes: [],
@@ -80,12 +83,12 @@ export default {
   // レンダリング前に必ず実行
   async onBeforeMount() {
     const response = await fetch(/** URL */);
-    const data = response.json();
+    const data = await response.json();
   },
   // 非同期の関数を定義しておき，適宜呼び出したいところで呼び出す
   async myMethod(v) {
     const response = await fetch(/** URL */);
-    const data = response.json();
+    const data = await response.json();
   },
 };
 ```
@@ -101,8 +104,8 @@ npm install -S  @riotjs/observable
 続いて，`riot/observable` を用いて `hero.service.js` を書き直しましょう．
 
 ```diff
-  import { HEROES } from "@components/heroes/mock-heroes";
-+ import observable from '@riotjs/observable'
+  import { HEROES } from '@services/mock-heroes';
++ import observable from '@riotjs/observable';
 
 - export const getHeroes = () => {
 -   return HEROES;
@@ -111,18 +114,18 @@ npm install -S  @riotjs/observable
 +   async getHeroes() {
 +     try {
 +       // 実際は以下のように実装するが，今回はモックで実装
-+       // const response = await fetch('https://api.+xample.com/heroes');
++       // const response = await fetch('https://api.example.com/heroes');
 +       // const heroes = await response.json();
 +       const heroes = HEROES;
-+       this.trigger('heroesUpdated', heroes)
++       this.trigger('heroesUpdated', heroes);
 +     } catch (error) {
 +       console.error('Failed to fetch heroes:', error);
 +     }
-+   }
++   },
 + };
-
++
 + observable(heroService);
-
++
 + export default heroService;
 ```
 
@@ -143,11 +146,14 @@ riot には非同期処理の機能や API がないため，愚直に実装す�
 
 ```diff
  <script>
--   import { getHeroes } from '@/services/hero.service';
-+   import heroService from '@/services/hero.service';
+-   import { getHeroes } from '@services/hero.service';
++   import heroService from '@services/hero.service';
     import HeroDetail from '@components/hero-detail/hero-detail.riot';
 
     export default {
+      components: {
+        HeroDetail,
+      },
       heroes: [],
       selectedHero: {},
       onBeforeMount() {
@@ -163,7 +169,7 @@ riot には非同期処理の機能や API がないため，愚直に実装す�
 `heroService` オブジェクトの `getHeroes` メソッド内の `this.trigger` で指定した引数 `heroes` を，`heroes.riot` コンポーネントの `heroService.on` のコールバック関数の引数で受け取れます．この値を用いてヒーローリスト（`this.heroes`）を更新しています．
 
 :::message
-`@riotjs/observable` の中身は， JavaScript の Map を用いたイベント名と，イベントハッカのタイミングをハンドリングする構造になっておりますので，`on` メソッドの定義前に `trigger` メソッドを発火してしまうと，期待した処理ができないことに注意してください．
+`@riotjs/observable` の中身は，JavaScript の Map を用いてイベント名とコールバックを管理し，`trigger` が呼ばれたタイミングで登録済みのコールバックを実行する構造になっております．そのため，`on` メソッドでコールバックを登録する前に `trigger` メソッドでイベントを発火してしまうと，期待した処理ができないことに注意してください．
 :::
 
 以上で画面を確認してみましょう．挙動としては全く変わらないと思いますが，API コール処理をサービスオブジェクトに切り出せました．
@@ -179,7 +185,7 @@ riot には非同期処理の機能や API がないため，愚直に実装す�
 - `src/components/messages/`
 - `src/components/messages/messages.riot`
 - `src/components/messages/messages.spec.js`
-- `src/services/messages.service.js`
+- `src/services/message.service.js`
 
 作成できましたら，`.spec.js` ファイルは後回しにして，`.riot` ファイルの方に以下を追記してください．中身は仮です．
 
@@ -201,17 +207,23 @@ riot には非同期処理の機能や API がないため，愚直に実装す�
    <script>
      import Heroes from "@components/heroes/heroes.riot";
 +    import Messages from '@components/messages/messages.riot';
+
+     export default {
+       components: {
+         Heroes,
++        Messages,
+       },
+     };
    </script>
 ```
 
-続いて，`messages.service.js` を `heroes.riot` にてインポートします．
+続いて，`message.service.js` を `heroes.riot` にてインポートします．
 
 ```diff
   <script>
-    import heroService from '@/services/hero.service';
-+   import messageService from '@/services/message.service';
+    import heroService from '@services/hero.service';
++   import messageService from '@services/message.service';
     import HeroDetail from '@components/hero-detail/hero-detail.riot';
-    import Messages from '@components/messages/messages.riot';
 ```
 
 以上で，準備は完了です．
@@ -241,15 +253,18 @@ export default messageService;
 また，ヒーローデータを取得した際のメッセージを追加したいと思います．`hero.service.js` に以下を追記してください．
 
 ```diff
-+ import messageService from "@/services/message.service";
+  import { HEROES } from '@services/mock-heroes';
+  import observable from '@riotjs/observable';
++ import messageService from '@services/message.service';
 
   const heroService = {
     async getHeroes() {
-      //（省略）
-      const heroes = HEROES;
-+     messageService.add('HeroService: fetched heroes');
-      this.trigger('heroesUpdated', heroes)
-    } catch (error) {
+      try {
+        //（省略）
+        const heroes = HEROES;
++       messageService.add('HeroService: fetched heroes');
+        this.trigger('heroesUpdated', heroes);
+      } catch (error) {
 ```
 
 さらに `heroes.riot` で，ヒーロー選択時のイベント発火のメッセージを追加する処理を書きましょう．
@@ -300,14 +315,12 @@ export default messageService;
 ```diff
   add(message) {
     this.messages.push(message);
-    this.trigger('messagesAdded', this.messages)
-- },
-+ },
+    this.trigger('messagesAdded', this.messages);
+  },
 + clear() {
 +   this.messages = [];
-+   this.trigger('messagesCleared', this.messages)
-+ }
-
++   this.trigger('messagesCleared', this.messages);
++ },
 ```
 
 続いて `messages.riot` を以下のように変更してください．
@@ -327,6 +340,7 @@ export default messageService;
   onBeforeMount() {
     messageService.on('messagesAdded', (messages) => {
       this.messages = messages;
+      this.update();
     });
 +   messageService.on('messagesCleared', (messages) => {
 +     this.messages = messages;
@@ -340,52 +354,31 @@ export default messageService;
 ```
 
 :::details 初期レンダリング時のメッセージ表示
-現状は初期レンダリング時に `HeroService: fetched heroes` のメッセージが表示されず，何かヒーローを選択した際にメッセージ一覧に表示されると思います．
+現状は初期レンダリング時に `HeroService: fetched heroes` のメッセージが表示されず，何かヒーローを選択した際にまとめてメッセージ一覧に表示されると思います．
 
-これは riot のネストしたコンポーネントのレンダリングの都合になってしまいますが，riot は子コンポーネントのマウントが先に走り，その後に`heroes` コンポーネントのマウント処理が走ります．
+これはコンポーネントのマウントの順番によるものです．`app.riot` のテンプレートでは `<heroes />` が `<messages />` よりも先に書かれているため，riot は `heroes` コンポーネントを先にマウントします．すると，
 
-そのため，上記の実装ですとまだ `messages` コンポーネントが先にレンダリングされてしまい，`messageService.trigger` メソッドが後から走るため，イベントの発火も後回しとなります．ちなみに `messages` コンポーネントの `this.messages` 変数を確認してみると，
+1. `heroes` コンポーネントの `onBeforeMount` で `heroService.getHeroes()` が実行される
+2. `messageService.add()` が呼ばれ，`messagesAdded` イベントが発火する
+3. その後で `messages` コンポーネントがマウントされ，`onBeforeMount` で `messagesAdded` イベントの監視を始める
 
-```js
-onMounted() {
-  this.update();
-  console.log(this.messages);
-},
-```
+という順番になり，`messages` コンポーネントがイベントの監視を始めた時点では，最初のイベントはすでに発火し終わってしまっているのです．
 
-上記は空配列となります．また逆に，`heroes.riot` で `onMounted` メソッドで `messageService` の `messages` 変数を確認しますと，メッセージが格納されていることが確認できます．
-
-```js
-// heroes.riot
-onMounted() {
-  console.log(messageService.getMessages());
-},
-
-// message.service.js
-getMessages() {
-  return this.messages;
-}
-```
-
-ですので，初期レンダリング時にメッセージを表示したい場合は，不本意ですが，`messages.riot` コンポーネントで
+ただし，メッセージ自体は `messageService.messages` 配列にちゃんと格納されています．ですので，`messages` コンポーネントのマウント時に，サービスがその時点で保持しているメッセージを初期値として読み込んでおけば解決します．
 
 ```diff
   onBeforeMount() {
++   // マウント前に追加されたメッセージを初期値として読み込む
++   this.messages = messageService.messages;
     messageService.on('messagesAdded', (messages) => {
       this.messages = messages;
       this.update();
     });
-    messageService.on('messagesCleared', (messages) => {
-      this.messages = messages;
-      this.update();
-    });
-
-+   messageService.add('HeroService: fetched heroes');
-  },
 ```
 
-と発火させれば Angular のチュートリアルと同じ挙動となります．
-※他に方法があれば教えていただけると助かります！🙇‍♂
+これで Angular のチュートリアルと同じく，初期レンダリング時から `HeroService: fetched heroes` が表示されるようになります．
+
+「イベントは購読を始める前に発火したものは受け取れない」というのは，イベント駆動の仕組みを使う上でよくハマるポイントですので，覚えておくと良いでしょう 💁
 :::
 
 最後にスタイリングしましょう 🙋‍♂

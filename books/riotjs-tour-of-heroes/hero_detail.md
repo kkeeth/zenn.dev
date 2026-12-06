@@ -11,9 +11,9 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
 それではまずはヒーローの詳細を表示するためのコンポーネントと，それを格納するディレクトリを作成します．具体的には以下です．
 ※`spec.js` ファイルはテスト用ファイルですが，後の回にて説明しますので，一旦空ファイルのままで良いです．
 
-- `src/components/heroes/hero-detail` ディレクトリ
-- `src/components/heroes/hero-detail/hero-detail.riot` ファイル
-- `src/components/heroes/hero-detail/hero-detail.spec.js` ファイル
+- `src/components/hero-detail` ディレクトリ
+- `src/components/hero-detail/hero-detail.riot` ファイル
+- `src/components/hero-detail/hero-detail.spec.js` ファイル
 
 作成できましたら，それぞれのファイルの中身を書いていきましょう．
 
@@ -27,18 +27,18 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
      </li>
    </ul>
 
--  <div if={ selectedHero }>
+-  <div if={ selectedHero.id }>
 -    <h2>{ selectedHero.name.toUpperCase() } Details</h2>
 -    <div><span>id: </span>{ selectedHero.id }</div>
 -    <div>
--      <label>name:
--        <input
--          type="text"
--          placeholder="name"
--          value={ selectedHero.name }
--          oninput={ handleInput }
--        />
--      </label>
+-      <label for="hero-name">name:</label>
+-      <input
+-        id="hero-name"
+-        type="text"
+-        value={ selectedHero.name }
+-        placeholder="name"
+-        oninput={ handleInput }
+-      />
 -    </div>
 -  </div>
 -
@@ -49,21 +49,17 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
 
 ```html
 <hero-detail>
-  <div if="{" selectedHero.id }>
+  <div if={ selectedHero.id }>
     <h2>{ selectedHero.name.toUpperCase() } Details</h2>
     <div><span>id: </span>{ selectedHero.id }</div>
     <div>
-      <label for="hero-name">Hero name:</label>
+      <label for="hero-name">Hero name: </label>
       <input
         id="hero-name"
         type="text"
-        value="{"
-        selectedHero.name
-        }
+        value={ selectedHero.name }
         placeholder="name"
-        oninput="{"
-        handleInput
-        }
+        oninput={ handleInput }
       />
     </div>
   </div>
@@ -79,7 +75,7 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
 </hero-detail>
 ```
 
-`hero-detail` コンポーネントを記述するに当たり，`props` で表示する `hero` オブジェクトを取得できるように設定もしております．初期レンダリング時はヒーローは選択されていないので初期は null でよく，また`onMounted()` の処理も不要となります．
+`hero-detail` コンポーネントを記述するに当たり，表示する `hero` オブジェクトを親コンポーネントから `props` で受け取れるようにしています．初期レンダリング時はヒーローが選択されていないため `selectedHero` の初期値は空オブジェクトとし，親コンポーネントの更新に伴って `hero-detail` が更新される直前（`onBeforeUpdate`）に，受け取った `props.hero` で `selectedHero` を差し替えています．
 
 # hero-detail コンポーネントを表示する
 
@@ -93,6 +89,12 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
    <script>
      import { HEROES } from './mock-heroes';
 +    import HeroDetail from "@components/hero-detail/hero-detail.riot";
+
+     export default {
++      components: {
++        HeroDetail,
++      },
+       heroes: HEROES,
 ```
 
 読み込みと一緒に，`hero` というキーで `props` として選択した `selectedHero` オブジェクトを渡しています．ここまでできますと，画面からも選択したヒーローの詳細情報が表示されるようになります．
@@ -101,17 +103,17 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
 
 ヒーローの詳細を表示はできましたが，現状では `name` のテキストボックスを変更しても画面には反映されません．
 
-というのも，`hero-detail` コンポーネントの 11 行目で `oninput` イベントハンドラとして `handleInput` というハンドラをセットしていますが，こちらのハンドラは元々 `heroes` コンポーネントで生成しており，これを `hero-detail` コンポーネントに渡せていないので，こちらを修正しましょう．
+というのも，`hero-detail` コンポーネントの `<input>` で `oninput` イベントハンドラとして `handleInput` というハンドラをセットしていますが，こちらのハンドラは元々 `heroes` コンポーネントで定義しており，`hero-detail` コンポーネントには存在しません．そこで，`heroes` コンポーネントから `props` としてハンドラを渡すように修正しましょう．
 
 **hero-detail.riot**
 
 ```diff
-           value={ hero.name }
-           placeholder="name"
--          oninput={ handleInput }
-+          oninput={ props.handleInput }
-         />
-       </label>
+         value={ selectedHero.name }
+         placeholder="name"
+-        oninput={ handleInput }
++        oninput={ props.handleInput }
+       />
+     </div>
 ```
 
 **heroes.riot**
@@ -137,6 +139,8 @@ title: 'Chapter4 フィーチャーコンポーネントの作成'
        this.update();
      },
 ```
+
+`handle-input` のようにケバブケースで書いた属性は，子コンポーネント側では `props.handleInput` のようにキャメルケースで受け取れます．
 
 入力したヒーローの名前を `hero-detail` コンポーネントにて更新するだけなら `handleInput` の変更は不要ですが，ヒーローリストの名前の部分にも適用させたいので，上記のように `this.heroes` を走査して合致するヒーローの名前を更新しました 💁
 

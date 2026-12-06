@@ -2,7 +2,7 @@
 title: 'Chapter6 ナビゲーションの追加'
 ---
 
-ここまでの実装で，アプリケーションとしては一通り実装はできています．しかし全体構造として，1 画面にすべてのコンポーネントがレンダリングされ，DOM としては存在している状態です．ヒーローズビューとダッシュボードビューの間で行き来できる用拡張することで，選択したヒーローの詳細ビューを表示できます．
+ここまでの実装で，アプリケーションとしては一通り実装はできています．しかし全体構造として，1 画面にすべてのコンポーネントがレンダリングされ，DOM としては存在している状態です．本章では，ルーティングを導入してヒーローズビューとダッシュボードビューの間を行き来できるように拡張し，選択したヒーローの詳細ビューを表示できるようにします．
 
 それではやっていきましょう！
 
@@ -10,9 +10,9 @@ title: 'Chapter6 ナビゲーションの追加'
 
 この変更が実現すると，以下の図のようにアプリケーションを行き来できるようになります．
 
-![View Navigation](https://angular.jp/generated/images/guide/toh/nav-diagram.png)
+![View Navigation](https://v17.angular.io/generated/images/guide/toh/nav-diagram.png)
 
-参照：Angular の公式チュートリアル「Tour of Heroes」の「ルーティングを使ったナビゲーションの追加」の章より
+参照：Angular の公式チュートリアル「Tour of Heroes」の「[Add navigation with routing](https://v17.angular.io/tutorial/tour-of-heroes/toh-pt5)」の章より
 
 ## `@riotjs/route` の導入とルーティングの設定
 
@@ -47,22 +47,24 @@ npm ls --depth=0
   </div>
 
   <script>
-+   import { Router, Route, route, toRegexp, match } from '@riotjs/route'
++   import { Router, Route } from '@riotjs/route';
     import Heroes from "@components/heroes/heroes.riot";
     import Messages from '@components/messages/messages.riot';
 
-+   export default {
-+     components: {
+    export default {
+      components: {
 +       Router,
 +       Route,
-+     }
-+   }
+        Heroes,
+        Messages,
+      },
+    };
   </script>
 ```
 
 詳しい使い方は [`@riotjs/route`](https://github.com/riot/route) 公式の README にお譲りするとして，インポートした `Router, Route` コンポーネントを使ってルーティングの機構を組み込んでいます．
 
-- `Router`: このコンポーネント内のリンククリックを自動的に検知し， `riotjs/router` のルートイベントを発火させる．コンポーネント外はブラウザ標準のリンクとなる
+- `Router`: このコンポーネント内のリンククリックを自動的に検知し， `@riotjs/route` のルートイベントを発火させる．コンポーネント外はブラウザ標準のリンクとなる
 - `Route`: 子コンポーネントで URL パラメータとクエリを検出できるようにする．`path` で指定した文字列（正規表現で指定も可）と URL のパスが一致したものがレンダリングされる
 
 上記の実装だと，`/` の場合 `heroes` コンポーネントがレンダリングされます．これを，`/heroes` にアクセスしたときに `heroes` コンポーネントがレンダリングされること，ナビゲーションリンクも実装しましょう．
@@ -87,6 +89,36 @@ npm ls --depth=0
 
 ![ナビゲーション実装後の初期画面](/images/books/riotjs_toh/06_routing_heroes.png)
 
+## 直接アクセス・リロードへの対応
+
+ここで，`/heroes` を表示した状態でブラウザをリロードしてみてください．`Cannot GET /heroes` と表示されてしまうと思います．
+
+`@riotjs/route` は History API を使ってブラウザの URL を書き換えているだけなので，`/heroes` に直接アクセスすると，開発サーバーは `/heroes` というファイルを探しに行ってしまいます．そこで，存在しないパスへのアクセスにはすべて `index.html` を返すように，`webpack.config.js` を変更します．
+
+```diff
+   output: {
+     path: path.resolve("./dist"),
+     filename: "[name].bundle.js",
++    publicPath: "/",
+     clean: true,
+   },
+
+// （中略）
+
+   devServer: {
+     hot: true,
+     open: true,
+-    historyApiFallback: {
+-      index: "index.html",
+-    },
++    historyApiFallback: true,
+   },
+```
+
+`historyApiFallback: true` で，存在しないパスへのアクセスに対して `index.html` を返すようになります．また `publicPath: "/"` を指定しないと，後ほど実装する `/hero-detail/13` のような階層のある URL に直接アクセスした際に，JavaScript や CSS のファイルを `/hero-detail/app.bundle.js` のような相対パスで読み込もうとして失敗してしまうため，あわせて指定しています．
+
+`webpack.config.js` を変更したら，`npm run start` を一度止めて再起動してください．`/heroes` でリロードしても，ヒーローの一覧が表示されるようになっていれば OK です 👌
+
 ## ダッシュボードビュー（`dashboard`） を追加
 
 まずは必要なフォルダとファイルを作ります．
@@ -101,7 +133,9 @@ npm ls --depth=0
 <dashboard>
   <h2>Top Heroes</h2>
   <div class="heroes-menu">
-    <a each="{" hero in heroes }> { hero.name } </a>
+    <a each={ hero in heroes }>
+      { hero.name }
+    </a>
   </div>
 
   <script>
@@ -120,7 +154,7 @@ npm ls --depth=0
 </dashboard>
 ```
 
-今回は，初期レンダリング時のデータの取得もまとめて実装してしまっています．今回はヒーローリストの `ID（数字）` が若い方から４ヒーローを取得しています．
+今回は，初期レンダリング時のデータの取得もまとめて実装してしまっています．Angular のチュートリアルと同様に，`slice(1, 5)` でヒーローリストの 2 番目から 5 番目までの 4 ヒーローを取得しています．
 
 ## `dashboard` とデフォルトのルートを設定
 
@@ -139,13 +173,32 @@ npm ls --depth=0
        <route path="/heroes">
          <main is="heroes" />
        </route>
+
+// （中略）
+
+   <script>
+     import { Router, Route } from '@riotjs/route';
++    import Dashboard from '@components/dashboard/dashboard.riot';
+     import Heroes from "@components/heroes/heroes.riot";
+     import Messages from '@components/messages/messages.riot';
+
+     export default {
+       components: {
+         Router,
+         Route,
++        Dashboard,
+         Heroes,
+         Messages,
+       },
+     };
+   </script>
 ```
 
 `route` の `path` 指定を正規表現で `/` と `/dashboard` のどちらも検知し `dashboard` コンポーネントを描画するように指定しています．
 
 ## ナビゲーションリンクのスタイリング
 
-現在だと `<nav>` のスタルがちょっとイマイチのため，微調整します．`app.riot` に以下を追記してください．
+現在だと `<nav>` のスタイルがちょっとイマイチのため，微調整します．`app.riot` に以下を追記してください．
 
 ```diff
      </script>
@@ -262,7 +315,7 @@ npm ls --depth=0
 
 ## `heroes` コンポーネントから `hero-detail` コンポーネントを削除
 
-まずはエイヤで，`hero-detail` コンポーネントから `heroes` コンポーネントから引っ剥がしちゃいます．
+まずはエイヤで，`hero-detail` コンポーネントを `heroes` コンポーネントから引っ剥がしちゃいます．
 
 ```diff
    </ul>
@@ -275,6 +328,9 @@ npm ls --depth=0
 -    import HeroDetail from '@components/hero-detail/hero-detail.riot';
 
      export default {
+-      components: {
+-        HeroDetail,
+-      },
        // （中略）
 -      handleInput(e) {
 -        this.selectedHero.name = e.target.value;
@@ -290,22 +346,23 @@ npm ls --depth=0
 ただし，`handleInput` メソッドは `hero-detail` コンポーネントで引き続き利用するため，こちらは移植してしまいます．
 
 ```diff
-           value={ selectedHero.name }
-           placeholder="name"
--          oninput={ props.handleInput }
-+          oninput={ handleInput }
-         />
-       </label>
+         value={ selectedHero.name }
+         placeholder="name"
+-        oninput={ props.handleInput }
++        oninput={ handleInput }
+       />
      </div>
 
 // （中略）
 
-         heroService.getHero(Number(props.id));
-       },
+       onBeforeUpdate(props) {
+         this.selectedHero = props.hero;
+-      },
++      },
 +      handleInput(e) {
 +        this.selectedHero.name = e.target.value;
 +        this.update();
-+      }
++      },
      };
 ```
 
@@ -325,10 +382,22 @@ npm ls --depth=0
 // （中略）
 
   <script>
+    import { Router, Route } from '@riotjs/route';
+    import Dashboard from '@components/dashboard/dashboard.riot';
     import Heroes from "@components/heroes/heroes.riot";
-    import Messages from '@components/messages/messages.riot';
 +   import HeroDetail from "@components/hero-detail/hero-detail.riot";
-    import { Router, Route, route, toRegexp, match } from '@riotjs/route'
+    import Messages from '@components/messages/messages.riot';
+
+    export default {
+      components: {
+        Router,
+        Route,
+        Dashboard,
+        Heroes,
++       HeroDetail,
+        Messages,
+      },
+    };
 ```
 
 一旦こちらで設定は完了です．
@@ -357,7 +426,7 @@ npm ls --depth=0
 -        onclick={ handleSelect }
 -        data={ hero }
 -      >
-+      <a href={`/hero-detail/${hero.id}`}>
++      <a href={ `/hero-detail/${hero.id}` }>
          <span class="badge">{ hero.id }</span>
          <span class="name">{ hero.name }</span>
 -      </button>
@@ -492,14 +561,14 @@ npm ls --depth=0
      }
 +  },
 +  async getHero(id) {
-+    try{
-+      // const response = await fetch(`https://api.+xample.com/hero/${id}`);
-+      // const heroes = await response.json();
++    try {
++      // const response = await fetch(`https://api.example.com/heroes/${id}`);
++      // const hero = await response.json();
 +      const hero = HEROES.find(h => h.id === id);
 +      messageService.add(`HeroService: fetched hero id=${id}`);
-+      this.trigger('getHero', hero)
++      this.trigger('getHero', hero);
 +    } catch (error) {
-+      console.error('Failed to fetch heroes:', error);
++      console.error(`Failed to fetch hero id=${id}:`, error);
 +    }
    }
 ```
@@ -510,11 +579,11 @@ npm ls --depth=0
 
 ## 戻るボタンの追加
 
-現在は `hero-detail` コンポーネントを表示した後，ブラウザの戻るボタンをクリックすればヒーローリストまたはダッシュボード画面に戻れます．これを `hero-detail` コンポーネントにもそうできるボタンを用意しましょう．
+現在は `hero-detail` コンポーネントを表示した後，ブラウザの戻るボタンをクリックすればヒーローリストまたはダッシュボード画面に戻れます．これと同じことができるボタンを `hero-detail` コンポーネントにも用意しましょう．
 
 ```diff
-+        oninput={ handleInput }
-+      />
+         oninput={ handleInput }
+       />
      </div>
 +    <button type="button" onclick={ goBack }>go back</button>
    </div>
@@ -587,7 +656,7 @@ button:disabled {
 
 現状は，ルートごとに一つ一つ手書きで `<route>`　を書いておりますが，ルートの一覧をファイルに纏めてしまい，マークアップはループで書いてしまう方が管理が楽になります．
 
-`routes.js` ファイルを作成し，以下を記述してください．
+`src/pages.js` ファイルを作成し，以下を記述してください．
 
 ```js
 export default [
@@ -632,7 +701,7 @@ export default [
 +            { page.label }
 +          </a>
          </nav>
-       <div>
+       </div>
 -      <route path="/(dashboard)?">
 -        <main is="dashboard" />
 -      </route>
@@ -645,7 +714,23 @@ export default [
 +        <main is={ page.componentName } id={ route.params.id } />
        </route>
      </router>
+
+// （中略）
+
+     import Messages from '@components/messages/messages.riot';
++    import pages from '@/pages';
+
+     export default {
+       components: {
+         // （中略）
+       },
++      state: {
++        pages,
++      },
+     };
 ```
+
+`<main is={ page.componentName }>` のように，`is` 属性に式を書くことで描画するコンポーネントを動的に切り替えられます．`componentName` には `components` に登録したコンポーネントのケバブケースの名前（`dashboard`，`hero-detail` など）を指定しています．
 
 これで各ルートの管理が少し楽になりました．
 
@@ -666,8 +751,8 @@ export default [
 // （中略）
 
    <script>
--    import { Router, Route} from '@riotjs/route'
-+    import { Router, Route, route, toRegexp, match } from '@riotjs/route'
+-    import { Router, Route } from '@riotjs/route';
++    import { Router, Route, route, toRegexp, match } from '@riotjs/route';
 
      export default {
        state: {
@@ -694,10 +779,10 @@ export default [
 
 :::details ほんの少しだけ解説
 
-`@riotjs/route` が export している関数屋プロパティは他にもいくつかありまして，その中の３つ [route](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L155), [toRegexp](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L94), [match](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L133) を利用していますが，これらはリンク先を見ても分かるように他のライブラリ [rawth](https://github.com/GianlucaGuarini/rawth) が export しているものになります．それぞれのメソッドの実装を見ますと
+`@riotjs/route` が export している関数やプロパティは他にもいくつかありまして，その中の３つ [route](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L155), [toRegexp](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L94), [match](https://github.com/GianlucaGuarini/rawth/blob/70cc9605a88d9515f3dc92527abf927fed8942af/index.next.js#L133) を利用していますが，これらはリンク先を見ても分かるように他のライブラリ [rawth](https://github.com/GianlucaGuarini/rawth) が export しているものになります．それぞれのメソッドの実装を見ますと
 
 - `route`: 新しいイベントストリームを作成．指定されたパスに関するルーティングのイベントを検知する．イベント検知のコアロジックは [erre](https://github.com/GianlucaGuarini/erre) というライブラリで，[RxJS](http://reactivex.io/rxjs/) 等にインスパイアされている模様
-- `toRegExp`: 第１引数に渡したパス（文字列）を正規表現に置換する（例：`/dashboard` -> `/^\/dashboard[\/#\?]?$/i`）．第２引数は正規表現のオプションの設定．詳しくは[こちら](/^/dashboard[/#?]?$/i)
+- `toRegexp`: 第１引数に渡したパス（文字列）を正規表現に変換する（例：`/dashboard` -> `/^\/dashboard[\/#\?]?$/i`）．第２引数は変換のオプションの設定．内部では [path-to-regexp](https://github.com/pillarjs/path-to-regexp/tree/v6.3.0)（v6 系）を利用しており，オプションの詳細はこちらの README をご参照ください
 - `match`: 第１引数にターゲットのパス（文字列），第２引数に正規表現の文字列を渡し，JavaScript 標準の `RegExp` インスタンスの [test](https://developer.mozilla.org/ja/docs/Web/JavaScript/Reference/Global_Objects/RegExp/test) メソッドを実行する．正規表現と指定された文字列を照合するための検索する
 
 と言った感じです．余談ですが，上記のライブラリのソースコードを見てみると，エラーハンドリングのメソッドに `panic` という名前のメソッドが使われており，コアコミッターの方が `Golang` を使っているのかな，と推察できますね．
@@ -705,7 +790,7 @@ export default [
 
 ## Not Found（404） ページを表示
 
-http://localhost:3000/hoge という URL にアクセスすると，「そんなパスはないよー」というエラーが発生すると思います．一般的には存在しないパスにアクセスした場合は，Not Found（404）というページを表示しますので，ここでも `not-found` というコンポーネントを用意し，表示させましょう．
+http://localhost:3000/hoge という URL にアクセスすると，どのルートにも一致しないため，ナビゲーションとメッセージ以外は何も表示されないと思います．一般的には存在しないパスにアクセスした場合は，Not Found（404）というページを表示しますので，ここでも `not-found` というコンポーネントを用意し，表示させましょう．
 
 - `src/components/not-found/` ディレクトリ
 - `src/components/not-found/not-found.riot` ファイル
@@ -758,14 +843,20 @@ http://localhost:3000/hoge という URL にアクセスすると，「そんな
 
 // （中略）
 
-     import Heroes from "@components/heroes/heroes.riot";
      import Messages from '@components/messages/messages.riot';
-     import HeroDetail from "@components/hero-detail/hero-detail.riot";
-+    import NotFound from "@components/not-found/not-found.riot";
-     import pages from "@/pages";
++    import NotFound from '@components/not-found/not-found.riot';
+     import pages from '@/pages';
 
-// （中略）
-
+     export default {
+       components: {
+         Router,
+         Route,
+         Dashboard,
+         Heroes,
+         HeroDetail,
+         Messages,
++        NotFound,
+       },
        state: {
          pages,
 -        activePage: null
