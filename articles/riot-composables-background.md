@@ -38,7 +38,7 @@ riot-composables は riot 用の Composables ライブラリです．npm にも 
 - Vue 3 の Composition API に寄せた API（`useReactive`，`useEffect`，`useComputed`，`useWatch` など）
 - Proxy で値の変更を拾うので，`this.update()` を自分で呼ばなくてよい
 - 依存は riot だけ
-- 型定義付き（ただし README にも書いている通り，TypeScript まわりはまだ調整中です）
+- TypeScript 対応（型定義を同梱しているので，`lang="ts"` のコンポーネントからもそのまま使える）
 - 自作の composable も普通の関数として書ける
 
 使い方はこんな感じです．まずアプリの起動時にプラグインを入れます．
