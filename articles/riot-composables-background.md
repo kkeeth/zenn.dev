@@ -12,7 +12,7 @@ published: true
 
 https://qiita.com/advent-calendar/2026/riotjs
 
-こんにちは．[Keeth](https://x.com/kuwahara_jsri) こと桑原です．
+こんにちは．[kkeeth](https://x.com/kuwahara_jsri) です．
 
 [Riot.js（以下，riot）](https://riot.js.org/) は，非常にシンプルかつ軽量で入門の敷居も低く，とても書きやすいコンポーネント指向の UI ライブラリです．今年もアドベントカレンダーで，riot をいろんな視点から振り返っていきたいと思います！
 
