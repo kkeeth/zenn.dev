@@ -7,12 +7,16 @@ published: false
 ---
 
 :::message
-本記事は [Riot.js Advent Calendar 2025](https://qiita.com/advent-calendar/2025/riotjs) の第 18 日目(遅刻組) の記事になります！
+本記事は [Riot.js Advent Calendar 2026](https://qiita.com/advent-calendar/2026/riotjs) の第 11 日目の記事です！
 :::
+
+https://qiita.com/advent-calendar/2026/riotjs
 
 こんにちは．[Keeth](https://x.com/kuwahara_jsri) こと桑原です．
 
-[Riot.js（以下，riot）](https://riot.js.org/) 向けに，Vue 3 の Composables のようにロジックを切り出せるライブラリ riot-composables を作りました．今回は実装の話ではなく，「なぜこの形にしたのか」という経緯の話です．実装の話は次回書きます 🙇‍♂️
+[Riot.js（以下，riot）](https://riot.js.org/) は，非常にシンプルかつ軽量で入門の敷居も低く，とても書きやすいコンポーネント指向の UI ライブラリです．今年もアドベントカレンダーで，riot をいろんな視点から振り返っていきたいと思います！
+
+今回は，そんな riot 向けに Vue 3 の Composables のようにロジックを切り出せるライブラリ riot-composables を作ったので，その話をします．実装の話ではなく，「なぜこの形にしたのか」という経緯の話です．実装の話は次回書きます 🙇‍♂️
 
 https://github.com/kkeeth/riot-composables
 
