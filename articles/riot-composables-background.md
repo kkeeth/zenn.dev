@@ -21,7 +21,7 @@ https://qiita.com/advent-calendar/2026/riotjs
 https://github.com/kkeeth/riot-composables
 
 :::message
-本記事のコードは riot **v10.1.7**，riot-composables **v0.0.1** で動作確認しています．
+本記事のコードは riot **v10.1.7**，riot-composables **v1.0.0** で動作確認しています．
 :::
 
 ## TL;DR
@@ -33,7 +33,7 @@ https://github.com/kkeeth/riot-composables
 
 ## 作ったもの
 
-riot-composables は riot 用の Composables ライブラリです．npm にも v0.0.1 として公開しています．
+riot-composables は riot 用の Composables ライブラリです．npm にも v1.0.0 として公開しています．
 
 - Vue 3 の Composition API に寄せた API（`useReactive`，`useEffect`，`useComputed`，`useWatch` など）
 - Proxy で値の変更を拾うので，`this.update()` を自分で呼ばなくてよい
