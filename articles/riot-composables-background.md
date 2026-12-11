@@ -3,7 +3,7 @@ title: 'Riot.js 向けのリアクティブなライブラリ riot-composables �
 emoji: '⚙️'
 type: 'tech' # tech: 技術記事 / idea: アイデア
 topics: ['riotjs', 'riot', 'javascript', 'vue']
-published: false
+published: true
 ---
 
 :::message
@@ -208,7 +208,7 @@ riot-hooks という名前にすると「React の真似でしょ？」と思わ
 
 ## 先行事例を探した
 
-作る前に，同じことをやっている人がいないかも調べました^[2025 年 12 月時点で，npm と GitHub を探した範囲です．]．
+作る前に，同じことをやっている人がいないかも調べました^[2026 年 12 月時点で，npm と GitHub を探した範囲です．]．
 
 - 状態管理: [riotx](https://github.com/cam-inc/riotx) や [riot-state](https://github.com/nesterow/riot-state) がある
 - ルーター: 公式の [@riotjs/route](https://github.com/riot/route) がある
