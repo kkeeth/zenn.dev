@@ -2,7 +2,7 @@
 title: 'Riot.js 向けのリアクティブなライブラリ riot-composables を作ったまとめ'
 emoji: '⚙️'
 type: 'tech' # tech: 技術記事 / idea: アイデア
-topics: ['riotjs', 'riot']
+topics: ['riotjs', 'riot', 'javascript', 'vue']
 published: false
 ---
 
@@ -10,49 +10,94 @@ published: false
 本記事は [Riot.js Advent Calendar 2025](https://qiita.com/advent-calendar/2025/riotjs) の第 18 日目(遅刻組) の記事になります！
 :::
 
+こんにちは．[Keeth](https://x.com/kuwahara_jsri) こと桑原です．
+
+[Riot.js（以下，riot）](https://riot.js.org/) 向けに，Vue 3 の Composables のようにロジックを切り出せるライブラリ riot-composables を作りました．今回は実装の話ではなく，「なぜこの形にしたのか」という経緯の話です．実装の話は次回書きます 🙇‍♂️
+
+https://github.com/kkeeth/riot-composables
+
+:::message
+本記事のコードは riot **v10.1.7**，riot-composables **v0.0.1** で動作確認しています．
+:::
+
 ## TL;DR
 
-- Riot.js にロジック再利用の仕組みがない
-- Vue 3 Composition API 風の riot-composables を作った
-- React Hooks じゃなく Composables を選んだ理由と経緯を解説
-- First Mover Advantage！競合ゼロの完全オリジナル実装
+- riot には，状態とライフサイクルをまとめて使い回す仕組みが（公式には）ない
+- React Hooks をそのまま持ち込むのは riot の作りと噛み合わないので，Vue 3 の Composables に寄せた
+- 関数名は馴染みのある `useXxx`，実行モデルは「`onBeforeMount` で 1 回だけ呼ぶ」にした
+- リアクティブな値を `this.state` に入れると動かなくなるので注意
 
 ## 作ったもの
 
-タイトル通り，riot-composables - Riot.js 用の Composables ライブラリ
+riot-composables は riot 用の Composables ライブラリです．npm にも v0.0.1 として公開しています．
 
-特徴：
+- Vue 3 の Composition API に寄せた API（`useReactive`，`useEffect`，`useComputed`，`useWatch` など）
+- Proxy で値の変更を拾うので，`this.update()` を自分で呼ばなくてよい
+- 依存は riot だけ
+- 型定義付き（ただし README にも書いている通り，TypeScript まわりはまだ調整中です）
+- 自作の composable も普通の関数として書ける
 
-🎣 Vue 3 Composition API 風の API
-⚡ Proxy ベースの自動リアクティビティ（this.update()不要）
-🪶 Riot.js の軽量さを維持
-📦 TypeScript 完全対応
-🔧 カスタム composable 作成が簡単
+使い方はこんな感じです．まずアプリの起動時にプラグインを入れます．
 
-GitHub リポジトリ： [https://github.com/kkeeth/riot-composables](https://github.com/kkeeth/riot-composables)
+```js:main.js
+import { component } from 'riot'
+import { installComposables } from 'riot-composables'
+import App from './app.riot'
 
-## Riot.js に「ない」ものを作る ー riot-composables 誕生秘話
+installComposables()
 
-こんにちは．[Keeth](https://x.com/kuwahara_jsri) こと桑原です．
-
-今日は、軽量 UI ライブラリ「[Riot.js（以下、riot）](https://riot.js.org/)」に、Vue 3 風の Composables 機能を実装したお話をします．
-
-「え、また新しいライブラリ？React でよくない？」と思ったあなた。ちょっと待ってください。この記事は、ライブラリを作る過程で「設計って何？」「既存のものとどう違わせる？」みたいな、わりと普遍的な悩みと向き合った記録でもあります。
-
-## Riot.js って何？（知らない人向け）
-
-Riot.js は、React や Vue と同じくコンポーネントベースの UI ライブラリです。最大の特徴は**軽量さ**。
-
-```
-React: 44.5KB (gzip)
-Vue:   45KB (gzip)
-Riot:  6KB (gzip)  ← 軽い！
+component(App)(document.getElementById('root'))
 ```
 
-ただし、軽い代わりに機能は必要最小限。「ちょうどいい塩梅」を目指している感じのライブラリです。
+コンポーネント側では，`onBeforeMount` の中で composable を呼びます．
 
-```riot
-<!-- Riot.jsの例 -->
+```html:my-counter.riot
+<my-counter>
+  <p>Count: {reactiveState.count}</p>
+  <button onclick={increment}>+</button>
+
+  <script>
+    import { useReactive, useEffect } from 'riot-composables'
+
+    export default {
+      onBeforeMount() {
+        const reactiveState = useReactive(this, { count: 0 })
+
+        useEffect(
+          this,
+          () => {
+            console.log('Count:', reactiveState.count)
+          },
+          () => [reactiveState.count],
+        )
+
+        this.reactiveState = reactiveState
+        this.increment = () => reactiveState.count++
+      },
+    }
+  </script>
+</my-counter>
+```
+
+ボタンを押すと `reactiveState.count` が増え，表示も `useEffect` のログもそれに追従します．`this.update()` はどこにも書いていません 💁
+
+:::message alert
+リアクティブな値を `this.state` に入れてはいけません．riot の `update()` は呼ばれるたびに `this.state` を `{ ...oldState, ...newState }` で新しいオブジェクトに作り直すため^[riot v10.1.7 の `src/core/manage-component-lifecycle.js` と `src/core/compute-component-state.js` を参照．]，1 回目の更新で Proxy が普通のオブジェクトに置き換わってしまいます．実際に試すと，1 回目のクリックで表示が `1` になったきり，その後は値が増えても画面が変わりませんでした．上の例の `reactiveState` のように，別の名前で載せてください．
+:::
+
+## riot について（知らない人向け）
+
+riot は React や Vue と同じコンポーネントベースの UI ライブラリで，一番の特徴は軽さです．手元で配布ファイルを gzip して比べると，このくらい違います^[どれも配布ファイルを `gzip -9` しただけのざっくりした比較です．React は `react` と `react-dom`（client）を terser で minify してから測っています．]．
+
+| ライブラリ | 対象 | min + gzip |
+| :--- | :--- | ---: |
+| riot 10.1.7 | `riot.min.js` | 約 6KB |
+| Vue 3.5 | `vue.runtime.global.prod.js` | 約 43KB |
+| React 19 | `react` + `react-dom`（client） | 約 78KB |
+
+その代わり，機能は最小限です．カウンターを書くとこうなります．
+
+```html:my-counter.riot
 <my-counter>
   <p>Count: {state.count}</p>
   <button onclick={increment}>+</button>
@@ -62,230 +107,148 @@ Riot:  6KB (gzip)  ← 軽い！
       state: { count: 0 },
       increment() {
         this.state.count++
-        this.update()  // 手動で更新を呼ぶ
-      }
+        this.update() // 手動で更新を呼ぶ
+      },
     }
   </script>
 </my-counter>
 ```
 
-シンプルですよね。でも、シンプルゆえに困ることもあります。
+`state` を書き換えたあとに，`this.update()` を自分で呼ぶ必要があります．シンプルで分かりやすいのですが，コンポーネントが増えてくると困ることも出てきます．
 
-## 「ない」ものリスト
+## riot に「ない」もの
 
-Riot.js を使っていて、ふと気づきました。
+riot を使っていて「ないなぁ」と感じていたのがこのあたりです．
 
-```
-✅ ある: コンポーネント
-✅ ある: 状態管理（state）
-✅ ある: ライフサイクル（onMounted等）
+- React の Custom Hooks や Vue 3 の Composables のような，状態とライフサイクルをまとめて切り出す仕組み
+- Mixin（v3 まではあったが，v4 で削除された）
+- Next.js や Nuxt のようなフレームワーク
 
-❌ ない: Hooks的なもの
-❌ ない: Composition API的なもの
-❌ ない: ロジックを再利用する方法（Mixinはv4で削除）
-❌ ない: Next.js/Nuxtみたいなフレームワーク
-```
+コンポーネントや state，`onMounted` などのライフサイクルはもちろんあります．
 
-特に困ったのが**ロジックの再利用**。React なら Custom Hooks、Vue 3 なら Composables があるのに、Riot.js には...ない！
+特に困っていたのが 1 つ目です．ただの関数に切り出すこと自体はできますが，「この state を持って，マウント時にこれをして，アンマウント時に後片付けする」という塊を使い回そうとすると，コンポーネントごとに `onMounted` や `onBeforeUnmount` へ同じことを書くことになります．
 
-## そうだ、作ろう（単純）
+## Hooks を持ち込むのは筋が悪い
 
-最初に考えたのは「uhooks というライブラリがあるらしい」という情報。でも、使ってみると...
+最初に思いついたのは [uhooks](https://github.com/WebReflection/uhooks) でした．フレームワーク非依存の hooks 実装なので riot にも入れられるのですが，初期化の仕組みの都合で使い勝手が良くなく，カスタムフックも作りにくいと感じていました．
 
-> **僕**: uhooks というライブラリがある。これを使えば riotjs にも hooks がインストールできるのだが、ちょっと使い勝手が悪く（初期インストールの仕組み的に）、カスタムフックスも作りにくい
+そこで Claude に壁打ちしてもらったところ，「そもそも riot と Hooks は構造的に相性が悪い」と言われました．
 
-> **Claude**: あなたの直感は正しいです。**Riot.js に Hooks や関数コンポーネントは構造的に相性が悪い**です。
+- React Hooks は，レンダーのたびにコンポーネント関数が再実行される前提で作られている（だから「呼び出し順を変えるな」というルールがある）
+- riot のコンポーネントはオブジェクトで，`onBeforeMount` などのライフサイクルは 1 回ずつしか呼ばれない
 
-理由：
+これは自分も薄々感じていたことでした．作りがそもそも React と違いますし，hooks を入れるくらいなら「じゃあ React で書くわ」となりがちです．React の真似をしても仕方がないので，riot の軽さとシンプルさを残したまま，ロジックを切り出せる形を探すことにしました．
 
-- Riot.js はインスタンスベース（オブジェクト型）
-- React Hooks は関数再実行が前提
-- この 2 つは根本的に違う
+## 3 つの案
 
-なるほど...無理やり Hooks を移植するのは筋が悪いと。
+壁打ちしながら，3 つの方向性を考えました．
 
-## じゃあどうする？
+### 案 1: Mixin を復活させる
 
-ここで重要な判断をしました。
+v3 には Mixin がありました．
 
-> **Claude**: むしろ Riot.js の**軽量さとシンプルさを活かした独自の状態管理システム**を作る方が、フレームワークとしての個性が出ると思いますがいかがでしょう？
-
-> **僕**: はい。これは自分もうすうす感じていたことです。そもそもの作りが react とは違うし、hooks の概念を入れるのであれば、じゃあ react で書くわ、と判断されがちです。
-
-そうなんです。**React のコピーを作っても意味がない**。Riot.js らしさを保ちながら、モダンなパターンを取り入れる方法を探すべきだと。
-
-## 戦略的な選択：3 つの路線
-
-議論の中で、3 つのアプローチが見えてきました。
-
-### 案 1: Mixin 的なアプローチ
-
-Riot.js v3 には Mixin 機能がありました。それを復活させる？
-
-```javascript
-// v3時代のMixin
-export default {
-  mixins: [formMixin, validationMixin],
-  // ...
-};
+```html:my-form.tag
+<!-- v3 の .tag ファイル -->
+<my-form>
+  <!-- ... -->
+  <script>
+    this.mixin(formMixin)
+    this.mixin(validationMixin)
+  </script>
+</my-form>
 ```
 
-**メリット**: Riot.js の歴史的な資産を活かせる、v3 ユーザーの移行パスになる
+v3 からの移行パスにはなりますが，Mixin は v4 で一度捨てられた仕組みです．Vue でも Mixin の欠点として「プロパティの出どころが分かりにくい」「名前が衝突しやすい」が挙げられていて^[[Vue.js 公式ドキュメントの Composables のページ](https://ja.vuejs.org/guide/reusability/composables.html#vs-mixins) に Mixin との比較があります．]，わざわざ復活させるほどではないかなと．
 
-### 案 2: Hooks 風 API（独立ライブラリ）
+### 案 2: Hooks 風 API
 
-React っぽい見た目だけど、中身は Riot.js 用に最適化。
+React と同じ実行モデル（レンダーのたびに再実行し，呼び出し順で状態を見分ける）をそのまま持ち込む案です．uhooks を使うのに近い形になります．React ユーザーには馴染みやすい一方で，前述の通り riot の作りとは噛み合いません．
 
-```javascript
-import { useCounter } from 'riot-composables';
+### 案 3: Composition API 風
+
+Vue 3 の `setup()` のように，`onBeforeMount` で 1 回だけ composable を呼び，返り値をコンポーネントのインスタンスに載せる案です．
+
+```js
+import { useCounter } from './composables/use-counter.js' // 自作の composable
 
 export default {
   onBeforeMount() {
-    const counter = useCounter(this, 0); // thisを渡す
-    Object.assign(this, counter);
+    this.counter = useCounter(this, 0)
   },
-};
+}
 ```
 
-**メリット**: React ユーザーに親しみやすい、段階的に採用できる
+1 回だけ呼ばれる riot のライフサイクルと，そのまま噛み合います．
 
-### 案 3: Composition API 的なアプローチ（Vue 3 風）
+## 結局どうしたか
 
-```javascript
-export default {
-  onBeforeMount() {
-    const { count, increment } = useCounter(this, 0);
-    this.count = count;
-    this.increment = increment;
-  },
-};
-```
+案 2 と案 3 のいいとこ取りにしました．
 
-**メリット**: Vue 3 の Composition API に近い、setup 関数 1 回実行の思想が合う
+- 名前は Hooks ではなく Composables
+- 関数名は React でも Vue でもおなじみの `useXxx`
+- 実行モデルは案 3（`onBeforeMount` で 1 回だけ呼ぶ）
+- コンポーネントは `this` で明示的に渡す
 
-## 決断：Composables で行く
+冒頭の `my-counter.riot` が，この方針で書いた最終形です．
 
-最終的に、**案 2 と案 3 のハイブリッド**を選びました。
+最後の「`this` を明示的に渡す」は，React のように「いま処理中のコンポーネント」を裏で覚えておく仕組みを作らずに済むようにするためです．引数が 1 つ増えて少し冗長になりますが，どのコンポーネントに何が登録されるのかはコードを見れば分かります．
 
-理由：
+## 名前を Composables にした理由
 
-1. **名前は"Composables"** → React との差別化、Vue 3 からインスピレーション
-2. **見た目は`useXxx`** → 開発者に馴染みやすい
-3. **実行モデルは Vue 3 風** → Riot.js との相性が良い
-4. **明示的な`this`渡し** → Riot.js のシンプルさを維持
+| 名前 | 意味 | 使っているところ |
+| :--- | :--- | :--- |
+| Hooks | 引っかける | React |
+| Composables | 組み立てられる | Vue 3 |
 
-```javascript
-// 最終的な形
-import { useReactive, useEffect } from 'riot-composables';
+riot-hooks という名前にすると「React の真似でしょ？」と思われそうですし，実際に中身も React Hooks とは別物です．Composables（Compose + able）なら「小さな部品を組み立てる」という意味がそのまま伝わりますし，Vue 3 という先行事例もあります．
 
-export default {
-  onBeforeMount() {
-    const state = useReactive(this, { count: 0 });
+## 先行事例を探した
 
-    useEffect(
-      this,
-      () => {
-        console.log('Count:', state.count);
-      },
-      () => [state.count],
-    );
+作る前に，同じことをやっている人がいないかも調べました^[2025 年 12 月時点で，npm と GitHub を探した範囲です．]．
 
-    this.state = state;
-  },
-};
-```
+- 状態管理: [riotx](https://github.com/cam-inc/riotx) や [riot-state](https://github.com/nesterow/riot-state) がある
+- ルーター: 公式の [@riotjs/route](https://github.com/riot/route) がある
+- Hooks: 汎用の uhooks はあるが，riot 向けのものは見当たらない
+- Composables: 見当たらない
 
-**見た目は React、中身は Vue 3、精神は Riot.js**という感じ。
+riot 向けに composable を組み立てる仕組みは，まだ誰も作っていなさそうでした．それなら作ってみる価値はあるなと．
 
-## 段階的アプローチ：両方を目指す
+## この先やりたいこと
 
-さらに重要な決断がありました。
-
-> **僕**: 両方を目指す。どちらもあって困る世界ではない
-
-当初は「ライブラリ vs フレームワーク」で迷っていたんですが、「両方作ればいいじゃん」という結論に。
+ライブラリとフレームワークのどちらを目指すかで最初は迷っていたのですが，どちらもあって困るものではないので，両方やることにしました．
 
 ```
-Phase 1: riot-composables（軽量ライブラリ）
-└─ コアcomposables機能のみ、npm単体で公開
+Phase 1: riot-composables（今回）
+└─ コアの composables だけを npm で公開
 
-Phase 2: エコシステムパッケージ
+Phase 2: エコシステムのパッケージ
 ├─ @riot-framework/router
 ├─ @riot-framework/fetch
 └─ @riot-framework/forms
 
-Phase 3: riot-framework（統合フレームワーク）
-└─ Next.js/Nuxt的なオールインワン体験
+Phase 3: riot-framework
+└─ Next.js / Nuxt のようなオールインワン
 ```
 
-まずは**riot-composables をしっかり作る**。その上でエコシステムを育てる。段階的に進めることで、リスクを減らしつつ、最終的には「Riot.js 版 Next.js」も視野に入れる作戦です。
+まずは riot-composables をちゃんと育てて，その上に広げていく順番です．ただ，ルーターや SSR は公式にも [@riotjs/route](https://github.com/riot/route) や [@riotjs/ssr](https://github.com/riot/ssr) があるので，Phase 2 以降はこれらとどう棲み分けるか（あるいはラップするか）から考えることになりそうです．
 
-## 競合調査：誰も作ってない！
+## 終わりに
 
-ここで重要な発見がありました。
+riot の「軽くてシンプル」は崩したくない，でもロジックは使い回したい，というところから始まって，結果的に Vue 3 の Composables に寄せる形になりました．React の Hooks をそのまま持ってくるのではなく，riot のライフサイクルに合わせた形を考えたのが今回のポイントです．
 
-> **僕**: ちなみに、すでに同じこと考えてラッパー作っている人やリポジトリはある？
+次回は実装の話を書く予定です．
 
-> **Claude**: 調査の結果：
-> ✅ 状態管理ライブラリは複数ある（riotx、riot-state 等）
-> ✅ ルーターラッパーは複数ある
-> ❌ **Composables/Hooks 風のライブラリは見つからなかった**
+- React Hooks とは実装上どう違うのか
+- Proxy を使ったリアクティビティの仕組み
+- `riot.install()` を使った 3 層構成
+- 自作 composable の作り方
 
-完全にオリジナルです。競合がいない。これは...
+バグや「ここ変じゃない？」があれば，Issue や PR をいただけると嬉しいです．
 
-**First Mover Advantage のチャンス！**
-
-Riot.js の「デファクトスタンダード」composables 実装になれる可能性があります。
-
-## なぜ Composables という名前？
-
-ここで少し脇道。なぜ"Composables"なのか？
-
-| 名前        | 意味                 | 誰が使ってる？ |
-| ----------- | -------------------- | -------------- |
-| Hooks       | フック（引っかける） | React          |
-| Composables | 組み立て可能         | Vue 3          |
-
-**Composable = Compose（組み立てる）+ able（できる）**
-
-React の"Hooks"は強烈なブランドイメージがあります。もし"riot-hooks"という名前にしたら、「React のパクリでしょ？」と思われかねない。
-
-一方、"Composables"は：
-
-- Riot.js の"Open Stack"哲学と合致
-- 「組み立て可能」という本質を表現
-- Vue 3 の成功事例から学べる
-
-そして何より、**React と Vue の良いとこ取りができる**自由度があります。
-
-## 次回予告
-
-ここまでで、riot-composables の**コンセプト**と**戦略**が固まりました。
-
-次回は、実際の**設計と実装**の話をします：
-
-- React Hooks との根本的な違いは？
-- Proxy ベースのリアクティビティって何？
-- `riot.install()`を使った 3 層アーキテクチャ
-- カスタム composable の作り方
-
-お楽しみに！
-
----
-
-## 今日のまとめ
-
-- Riot.js には**ロジック再利用の仕組みがない**（問題提起）
-- 無理やり Hooks を移植するのは**筋が悪い**（方針決定）
-- **Riot.js らしさを保ちながら Composition**を実現する（戦略）
-- 名前は**Composables**、見た目は`useXxx`（ブランディング）
-- **段階的アプローチ**で両方（ライブラリとフレームワーク）を目指す
-- 競合はいない、**First Mover Advantage**のチャンス
-
-→ 次回：技術的な設計と実装の話へ続く
+ではでは(=ﾟ ω ﾟ)ﾉ
 
 ## リンク
 
-- [riot-composables GitHub リポジトリ](https://github.com/YOUR_USERNAME/riot-composables)（準備中）
+- [riot-composables（GitHub）](https://github.com/kkeeth/riot-composables)
 - [Riot.js 公式サイト](https://riot.js.org/)
-- [Vue 3 Composition API](https://vuejs.org/guide/reusability/composables.html)
+- [Vue.js 公式ドキュメント: Composables](https://ja.vuejs.org/guide/reusability/composables.html)
